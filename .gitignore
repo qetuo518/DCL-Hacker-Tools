@@ -1,0 +1,23 @@
+# Build outputs
+build/
+app/build/
+.gradle/
+.cxx/
+*.iml
+.idea/
+local.properties
+
+# Signing secrets
+keystore/
+*.jks
+*.keystore
+keystore.properties
+
+# Release artifacts
+release/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log

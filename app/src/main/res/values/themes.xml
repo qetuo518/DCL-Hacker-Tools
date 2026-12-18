@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/dcl_green</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D7F5E7</item>
+        <item name="colorOnPrimaryContainer">#054F39</item>
+        <item name="colorSecondary">#2563EB</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#101828</item>
+        <item name="colorSurfaceVariant">#F2F4F7</item>
+        <item name="colorOnSurfaceVariant">#475467</item>
+        <item name="colorOutline">#D0D5DD</item>
+        <item name="android:windowBackground">@color/dcl_bg</item>
+        <item name="android:statusBarColor">@color/dcl_bg</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:textColorPrimary">@color/dcl_text</item>
+        <item name="android:textColorSecondary">@color/dcl_muted</item>
+    </style>
+</resources>

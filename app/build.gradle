@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore/keystore.properties")
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+android {
+    namespace 'dclnb.hacker.tools'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'dclnb.hacker.tools'
+        minSdk 26
+        targetSdk 36
+        versionCode 100
+        versionName '1.0.0'
+        vectorDrawables { useSupportLibrary false }
+    }
+
+    // 签名密钥不随仓库分发；本地存在 keystore 时才启用 release 签名。
+    def hasSigningConfig = rootProject.file("keystore/dcl-release.jks").exists()
+            && keystoreProps['storePassword'] != null
+
+    signingConfigs {
+        if (hasSigningConfig) {
+            release {
+                storeFile rootProject.file("keystore/dcl-release.jks")
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (hasSigningConfig) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+    implementation 'com.google.android.material:material:1.12.0'
+}
