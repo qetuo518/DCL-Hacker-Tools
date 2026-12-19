@@ -16,8 +16,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -58,10 +60,12 @@ public class MainActivity extends Activity {
     private static final int REQ_PICK_DICT = 5102;
     private static final int REQ_PICK_DIRB_DICT = 5103;
     private static final int REQ_PICK_HYDRA_DICT = 5104;
+    private static final int REQ_PICK_HASH_DICT = 5105;
     private static final int IMPORT_ARCHIVE = 0;
     private static final int IMPORT_ARCHIVE_DICT = 1;
     private static final int IMPORT_DIRB_DICT = 2;
     private static final int IMPORT_HYDRA_DICT = 3;
+    private static final int IMPORT_HASH_DICT = 4;
 
     private static final int MODE_CONNECTING = 0;
     private static final int MODE_DISCONNECTED = 1;
@@ -75,6 +79,9 @@ public class MainActivity extends Activity {
     private static final int PAGE_ARCHIVE = 3;
     private static final int PAGE_SQLMAP = 4;
     private static final int PAGE_HYDRA = 5;
+    private static final int PAGE_WIFI = 6;
+    private static final int PAGE_DICTGEN = 7;
+    private static final int PAGE_HASH = 8;
 
     private static final int C_BG = Color.parseColor("#F5F7FA");
     private static final int C_SURFACE = Color.parseColor("#FFFFFF");
@@ -93,6 +100,8 @@ public class MainActivity extends Activity {
     private static final int C_PURPLE_CONTAINER = Color.parseColor("#EDE9FE");
     private static final int C_CYAN = Color.parseColor("#0E7490");
     private static final int C_CYAN_CONTAINER = Color.parseColor("#CFFAFE");
+    private static final int C_INDIGO = Color.parseColor("#4338CA");
+    private static final int C_INDIGO_CONTAINER = Color.parseColor("#E0E7FF");
     private static final int C_TEXT = Color.parseColor("#101828");
     private static final int C_MUTED = Color.parseColor("#667085");
     private static final int C_BORDER = Color.parseColor("#E4E7EC");
@@ -118,6 +127,9 @@ public class MainActivity extends Activity {
     private ScrollView archiveView;
     private ScrollView sqlmapView;
     private ScrollView hydraView;
+    private ScrollView wifiView;
+    private ScrollView dictGenView;
+    private ScrollView hashView;
     private int currentPage = PAGE_HOME;
 
     // Gate
@@ -232,6 +244,8 @@ public class MainActivity extends Activity {
     private TextInputEditText hydraPortInput;
     private TextInputLayout hydraUserLayout;
     private TextInputEditText hydraUserInput;
+    private TextInputLayout hydraPathLayout;
+    private TextInputEditText hydraPathInput;
     private MaterialButton hydraSvcSshBtn;
     private MaterialButton hydraSvcMysqlBtn;
     private MaterialButton hydraSvcFtpBtn;
@@ -257,7 +271,110 @@ public class MainActivity extends Activity {
     private String hydraFoundPassword = "";
     private ToolEngine.Session hydraSession;
     private boolean hydraRunning = false;
+    private boolean hydraProbing = false;
+    private boolean hydraCompleted = false;
+    private String hydraActiveHost = "";
+    private String hydraActiveUser = "";
+    private String hydraActivePath = "/";
+    private String hydraActiveDictLabel = "";
+    private int hydraActivePort = 0;
+    private int hydraActiveService = 0;
+    private final ArrayList<String> hydraErrorLines = new ArrayList<>();
     private long hydraStartedAt = 0;
+
+    // WiFi page
+    private TextView wifiSummaryView;
+    private TextView wifiStatusView;
+    private LinearProgressIndicator wifiProgress;
+    private MaterialButton wifiScanBtn;
+    private LinearLayout wifiListContainer;
+    private boolean wifiScanning = false;
+    private boolean wifiScanned = false;
+    private WifiScanner.WifiStatus wifiStatus;
+    private String wifiDiag = "";
+    private final List<WifiScanner.AccessPoint> wifiAps = new ArrayList<>();
+
+
+    // Dictionary generator page
+    private TextInputLayout dictGenCharsetLayout;
+    private TextInputEditText dictGenCharsetInput;
+    private MaterialButton dictGenPresetDigitsBtn;
+    private MaterialButton dictGenPresetLowerBtn;
+    private MaterialButton dictGenPresetAlnumBtn;
+    private MaterialButton dictGenPresetAllBtn;
+    private MaterialButton dictGenPresetCustomBtn;
+    private int dictGenPreset = 0;
+    private TextInputLayout dictGenMinLayout;
+    private TextInputEditText dictGenMinInput;
+    private TextInputLayout dictGenMaxLayout;
+    private TextInputEditText dictGenMaxInput;
+    private TextInputLayout dictGenPrefixLayout;
+    private TextInputEditText dictGenPrefixInput;
+    private TextInputLayout dictGenSuffixLayout;
+    private TextInputEditText dictGenSuffixInput;
+    private TextInputLayout dictGenLimitLayout;
+    private TextInputEditText dictGenLimitInput;
+    private TextInputLayout dictGenNameLayout;
+    private TextInputEditText dictGenNameInput;
+    private MaterialButton dictGenDirWorkBtn;
+    private MaterialButton dictGenDirDownloadBtn;
+    private MaterialButton dictGenDirCustomBtn;
+    private int dictGenDirPreset = 0;
+    private TextInputLayout dictGenDirLayout;
+    private TextInputEditText dictGenDirInput;
+    private MaterialButton dictGenStartBtn;
+    private MaterialButton dictGenStopBtn;
+    private MaterialButton dictGenUseHydraBtn;
+    private MaterialButton dictGenUseHashBtn;
+    private LinearProgressIndicator dictGenProgress;
+    private TextView dictGenStatusView;
+    private TextView dictGenSummaryView;
+    private ScrollView dictGenOutputScroll;
+    private TextView dictGenOutputView;
+    private final StringBuilder dictGenOutputBuffer = new StringBuilder();
+    private final StringBuilder dictGenPendingLine = new StringBuilder();
+    private ToolEngine.Session dictGenSession;
+    private boolean dictGenRunning = false;
+    private long dictGenStartedAt = 0;
+    private String dictGenResultPath = "";
+    private String dictGenResultName = "";
+    private int dictGenGeneratedCount = 0;
+    private boolean dictGenFinishedOk = false;
+
+    // Hash identify / crack page
+    private TextInputLayout hashInputLayout;
+    private TextInputEditText hashInput;
+    private TextView hashIdentifyView;
+    private MaterialButton hashIdentifyBtn;
+    private MaterialButton hashTypeAutoBtn;
+    private MaterialButton hashTypeMd5Btn;
+    private MaterialButton hashTypeNtlmBtn;
+    private MaterialButton hashTypeSha1Btn;
+    private MaterialButton hashTypeSha256Btn;
+    private MaterialButton hashTypeSha512Btn;
+    private MaterialButton hashTypeBcryptBtn;
+    private MaterialButton hashTypePhpassBtn;
+    private int hashType = 0;
+    private MaterialButton hashDictPickBtn;
+    private MaterialButton hashDictResetBtn;
+    private TextView hashDictNameView;
+    private String hashDictPath = "";
+    private MaterialButton hashStartBtn;
+    private MaterialButton hashStopBtn;
+    private LinearProgressIndicator hashProgress;
+    private TextView hashStatusView;
+    private TextView hashSummaryView;
+    private ScrollView hashOutputScroll;
+    private TextView hashOutputView;
+    private final StringBuilder hashOutputBuffer = new StringBuilder();
+    private ToolEngine.Session hashSession;
+    private boolean hashRunning = false;
+    private long hashStartedAt = 0;
+    private String hashActiveFormat = "";
+    private String hashActiveTypeLabel = "";
+    private boolean hashCrackFound = false;
+    private String hashCrackPassword = "";
+    private final StringBuilder hashCrackDetails = new StringBuilder();
 
     private final Runnable elapsedTicker = new Runnable() {
         @Override
@@ -283,7 +400,17 @@ public class MainActivity extends Activity {
                 hydraStatusView.setText(String.format(Locale.US, "正在审计弱口令… 已用 %02d:%02d",
                         elapsed / 60, elapsed % 60));
             }
-            if (dirbRunning || archiveRunning || sqlRunning || hydraRunning) {
+            if (dictGenRunning && dictGenStartedAt > 0) {
+                elapsed = (System.currentTimeMillis() - dictGenStartedAt) / 1000;
+                dictGenStatusView.setText(String.format(Locale.US, "正在生成字典… 已用 %02d:%02d · 已写入 %d 条",
+                        elapsed / 60, elapsed % 60, dictGenGeneratedCount));
+            }
+            if (hashRunning && hashStartedAt > 0) {
+                elapsed = (System.currentTimeMillis() - hashStartedAt) / 1000;
+                hashStatusView.setText(String.format(Locale.US, "正在爆破哈希… 已用 %02d:%02d",
+                        elapsed / 60, elapsed % 60));
+            }
+            if (dirbRunning || archiveRunning || sqlRunning || hydraRunning || dictGenRunning || hashRunning) {
                 ui.postDelayed(this, 1000);
             }
         }
@@ -615,6 +742,26 @@ public class MainActivity extends Activity {
         if (hydraRunning) {
             stopHydraByButtonOrLock(message);
         }
+        if (dictGenRunning) {
+            stopDictGenByButtonOrLock(message);
+        }
+        if (hashRunning) {
+            stopHashByButtonOrLock(message);
+        }
+        wifiScanning = false;
+        wifiScanned = false;
+        wifiStatus = null;
+        wifiAps.clear();
+        if (wifiProgress != null) {
+            wifiProgress.setVisibility(View.GONE);
+        }
+        if (wifiScanBtn != null) {
+            wifiScanBtn.setEnabled(true);
+            wifiScanBtn.setAlpha(1f);
+        }
+        if (wifiListContainer != null) {
+            wifiListContainer.removeAllViews();
+        }
         showPage(PAGE_HOME);
     }
 
@@ -630,6 +777,9 @@ public class MainActivity extends Activity {
         archiveView.setVisibility(page == PAGE_ARCHIVE ? View.VISIBLE : View.GONE);
         sqlmapView.setVisibility(page == PAGE_SQLMAP ? View.VISIBLE : View.GONE);
         hydraView.setVisibility(page == PAGE_HYDRA ? View.VISIBLE : View.GONE);
+        wifiView.setVisibility(page == PAGE_WIFI ? View.VISIBLE : View.GONE);
+        dictGenView.setVisibility(page == PAGE_DICTGEN ? View.VISIBLE : View.GONE);
+        hashView.setVisibility(page == PAGE_HASH ? View.VISIBLE : View.GONE);
         ScrollView target;
         if (page == PAGE_LAN) {
             target = lanView;
@@ -642,11 +792,20 @@ public class MainActivity extends Activity {
             target = sqlmapView;
         } else if (page == PAGE_HYDRA) {
             target = hydraView;
+        } else if (page == PAGE_WIFI) {
+            target = wifiView;
+        } else if (page == PAGE_DICTGEN) {
+            target = dictGenView;
+        } else if (page == PAGE_HASH) {
+            target = hashView;
         } else {
             target = homeView;
         }
         if (target != null) {
             target.scrollTo(0, 0);
+        }
+        if (page == PAGE_WIFI) {
+            startWifiScan();
         }
     }
 
@@ -654,7 +813,8 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (currentPage != PAGE_HOME) {
             if ((currentPage == PAGE_DIRB && dirbRunning) || (currentPage == PAGE_ARCHIVE && archiveRunning)
-                    || (currentPage == PAGE_SQLMAP && sqlRunning) || (currentPage == PAGE_HYDRA && hydraRunning)) {
+                    || (currentPage == PAGE_SQLMAP && sqlRunning) || (currentPage == PAGE_HYDRA && hydraRunning)
+                    || (currentPage == PAGE_DICTGEN && dictGenRunning) || (currentPage == PAGE_HASH && hashRunning)) {
                 toast("任务正在运行，请先停止后再返回");
                 return;
             }
@@ -698,6 +858,15 @@ public class MainActivity extends Activity {
         hydraView = buildHydraView();
         hydraView.setVisibility(View.GONE);
         mainView.addView(hydraView, matchParams());
+        wifiView = buildWifiView();
+        wifiView.setVisibility(View.GONE);
+        mainView.addView(wifiView, matchParams());
+        dictGenView = buildDictGenView();
+        dictGenView.setVisibility(View.GONE);
+        mainView.addView(dictGenView, matchParams());
+        hashView = buildHashView();
+        hashView.setVisibility(View.GONE);
+        mainView.addView(hashView, matchParams());
     }
 
     private FrameLayout.LayoutParams matchParams() {
@@ -919,6 +1088,16 @@ public class MainActivity extends Activity {
         sqlLp.topMargin = dp(12);
         content.addView(sqlCard, sqlLp);
 
+        MaterialCardView wifiCard = makeFeatureCard(
+                "WIFI", C_INDIGO_CONTAINER, C_INDIGO,
+                "WiFi 工具",
+                "进入后自动扫描周边 WiFi 与当前连接信息，可查看详细参数，并对当前网络进行压力测试。",
+                "自动扫描  ·  信息查看  ·  压力测试");
+        wifiCard.setOnClickListener(v -> showPage(PAGE_WIFI));
+        LinearLayout.LayoutParams wifiLp = matchWrapLp();
+        wifiLp.topMargin = dp(12);
+        content.addView(wifiCard, wifiLp);
+
         MaterialCardView hydraCard = makeFeatureCard(
                 "HYD", C_CYAN_CONTAINER, C_CYAN,
                 "九头蛇登录审计",
@@ -938,6 +1117,26 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams archiveLp = matchWrapLp();
         archiveLp.topMargin = dp(12);
         content.addView(archiveCard, archiveLp);
+
+        MaterialCardView dictGenCard = makeFeatureCard(
+                "GEN", C_PRIMARY_CONTAINER, C_PRIMARY_DARK,
+                "字典生成器",
+                "按字符集与长度规则快速生成自定义密码字典，可直接用于九头蛇、哈希爆破等字典审计功能。",
+                "字符集  ·  长度范围  ·  自定义前缀后缀");
+        dictGenCard.setOnClickListener(v -> showPage(PAGE_DICTGEN));
+        LinearLayout.LayoutParams dictGenLp = matchWrapLp();
+        dictGenLp.topMargin = dp(12);
+        content.addView(dictGenCard, dictGenLp);
+
+        MaterialCardView hashCard = makeFeatureCard(
+                "HASH", C_PURPLE_CONTAINER, C_PURPLE,
+                "哈希识别与爆破",
+                "自动识别常见哈希类型（MD5、NTLM、SHA、bcrypt、phpass 等），并调用 John 使用字典恢复明文。",
+                "类型识别  ·  John  ·  字典爆破");
+        hashCard.setOnClickListener(v -> showPage(PAGE_HASH));
+        LinearLayout.LayoutParams hashLp = matchWrapLp();
+        hashLp.topMargin = dp(12);
+        content.addView(hashCard, hashLp);
 
         TextView disclaimer = makeText(
                 "仅用于已获授权的安全测试与学习  ·  请遵守当地法律法规",
@@ -1004,7 +1203,8 @@ public class MainActivity extends Activity {
         back.setPadding(dp(4), 0, dp(10), 0);
         back.setOnClickListener(v -> {
             if ((currentPage == PAGE_DIRB && dirbRunning) || (currentPage == PAGE_ARCHIVE && archiveRunning)
-                    || (currentPage == PAGE_SQLMAP && sqlRunning) || (currentPage == PAGE_HYDRA && hydraRunning)) {
+                    || (currentPage == PAGE_SQLMAP && sqlRunning) || (currentPage == PAGE_HYDRA && hydraRunning)
+                    || (currentPage == PAGE_DICTGEN && dictGenRunning) || (currentPage == PAGE_HASH && hashRunning)) {
                 toast("任务正在运行，请先停止后再返回");
             } else {
                 showPage(PAGE_HOME);
@@ -1198,10 +1398,12 @@ public class MainActivity extends Activity {
         info.setOrientation(LinearLayout.VERTICAL);
         row.addView(info, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        info.addView(makeText(device.ip, 16, C_TEXT, true, true));
+        info.addView(makeText(device.isSelf ? device.ip + "  本机" : device.ip, 16,
+                device.isSelf ? C_PRIMARY_DARK : C_TEXT, true, true));
 
         String macLine = (device.mac == null || device.mac.isEmpty() ? "MAC 未获取" : "MAC " + device.mac)
-                + "  ·  " + (device.state == null || device.state.isEmpty() ? "在线" : "在线 " + device.state);
+                + "  ·  " + (device.isSelf ? "本机设备 · 在线"
+                : (device.state == null || device.state.isEmpty() ? "在线" : "在线 " + device.state));
         TextView macView = makeText(macLine, 11, C_MUTED, false, true);
         LinearLayout.LayoutParams macLp = matchWrapLp();
         macLp.topMargin = dp(5);
@@ -1224,7 +1426,7 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(22), dp(20), dp(22), dp(8));
 
-        TextView label = makeText("设备详情", 12, C_PRIMARY_DARK, true, false);
+        TextView label = makeText(device.isSelf ? "设备详情 · 本机" : "设备详情", 12, C_PRIMARY_DARK, true, false);
         box.addView(label);
         TextView ipView = makeText(device.ip, 24, C_TEXT, true, true);
         LinearLayout.LayoutParams ipLp = matchWrapLp();
@@ -1232,8 +1434,34 @@ public class MainActivity extends Activity {
         box.addView(ipView, ipLp);
 
         box.addView(infoLine("MAC 地址", device.mac == null || device.mac.isEmpty() ? "未获取（可重试扫描）" : device.mac));
-        box.addView(infoLine("在线状态", device.state == null || device.state.isEmpty() ? "在线" : "在线 · " + device.state));
+        box.addView(infoLine("在线状态", device.isSelf ? "本机设备 · 在线"
+                : (device.state == null || device.state.isEmpty() ? "在线" : "在线 · " + device.state)));
         box.addView(infoLine("开放端口", device.portsText()));
+
+        // Detected services that Hydra can audit: tap to open Hydra pre-filled.
+        List<Integer> hydraPorts = new ArrayList<>();
+        synchronized (device.openPorts) {
+            for (Integer port : device.openPorts) {
+                if (port != null && hydraServiceForPort(port) >= 0 && !hydraPorts.contains(port)) {
+                    hydraPorts.add(port);
+                }
+            }
+        }
+        if (!hydraPorts.isEmpty()) {
+            TextView svcLabel = makeText("发现可登录服务 · 点击跳转九头蛇", 12, C_CYAN, true, false);
+            LinearLayout.LayoutParams svcLabelLp = matchWrapLp();
+            svcLabelLp.topMargin = dp(12);
+            box.addView(svcLabel, svcLabelLp);
+            for (int i = 0; i < hydraPorts.size(); i++) {
+                final int port = hydraPorts.get(i);
+                final int svc = hydraServiceForPort(port);
+                MaterialButton svcBtn = makeButton("九头蛇检测  " + hydraServiceDisplay(svc) + " · " + port, 0);
+                LinearLayout.LayoutParams svcLp = matchWrapLp();
+                svcLp.topMargin = dp(8);
+                box.addView(svcBtn, svcLp);
+                svcBtn.setTag(new Object[]{device, port, svc});
+            }
+        }
 
         TextView desc = makeText("选择要执行的操作", 12, C_MUTED, false, false);
         LinearLayout.LayoutParams descLp = matchWrapLp();
@@ -1261,6 +1489,7 @@ public class MainActivity extends Activity {
             dialog.dismiss();
             showStressDialog(device);
         });
+        wireHydraJumpButtons(box, dialog);
         dialog.show();
     }
 
@@ -1273,6 +1502,78 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(8);
         tv.setLayoutParams(lp);
         return tv;
+    }
+
+    private static int hydraServiceForPort(int port) {
+        switch (port) {
+            case 22:
+                return 0;
+            case 3306:
+                return 1;
+            case 21:
+                return 2;
+            case 23:
+                return 3;
+            case 80:
+            case 81:
+            case 8000:
+            case 8080:
+            case 8443:
+                return 4;
+            default:
+                return -1;
+        }
+    }
+
+    private static String hydraDefaultUser(int service) {
+        switch (service) {
+            case 2:
+                return "anonymous";
+            case 3:
+            case 4:
+                return "admin";
+            default:
+                return "root";
+        }
+    }
+
+    private void wireHydraJumpButtons(LinearLayout root, AlertDialog dialog) {
+        for (int i = 0; i < root.getChildCount(); i++) {
+            View child = root.getChildAt(i);
+            if (child instanceof MaterialButton && child.getTag() instanceof Object[]) {
+                Object[] data = (Object[]) child.getTag();
+                final LanScanner.Device target = (LanScanner.Device) data[0];
+                final int port = (Integer) data[1];
+                final int svc = (Integer) data[2];
+                child.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    openHydraPrefilled(target.ip, port, svc);
+                });
+            }
+        }
+    }
+
+    private void openHydraPrefilled(String host, int port, int service) {
+        if (hydraRunning) {
+            toast("九头蛇任务正在运行，请先停止后再切换目标");
+            return;
+        }
+        if (hydraHostInput == null || hydraPortInput == null) {
+            toast("九头蛇页面尚未初始化");
+            return;
+        }
+        hydraHostInput.setText(host);
+        hydraHostLayout.setError(null);
+        hydraService = service;
+        hydraPortInput.setText(String.valueOf(port));
+        hydraPortLayout.setError(null);
+        refreshHydraServices();
+        String currentUser = hydraUserInput.getText() == null ? "" : hydraUserInput.getText().toString().trim();
+        if (currentUser.isEmpty()) {
+            hydraUserInput.setText(hydraDefaultUser(service));
+        }
+        showPage(PAGE_HYDRA);
+        toast("已填入 " + host + ":" + port + "（" + hydraServiceDisplay(service) + "）");
     }
 
     private void showProbeDialog(final LanScanner.Device device) {
@@ -2112,6 +2413,8 @@ public class MainActivity extends Activity {
             importSelectedFile(uri, displayName, ".txt", IMPORT_DIRB_DICT);
         } else if (requestCode == REQ_PICK_HYDRA_DICT) {
             importSelectedFile(uri, displayName, ".txt", IMPORT_HYDRA_DICT);
+        } else if (requestCode == REQ_PICK_HASH_DICT) {
+            importSelectedFile(uri, displayName, ".txt", IMPORT_HASH_DICT);
         }
     }
 
@@ -2175,7 +2478,7 @@ public class MainActivity extends Activity {
                 dirbStartBtn.setEnabled(false);
                 dirbStartBtn.setAlpha(0.5f);
             }
-        } else {
+        } else if (kind == IMPORT_HYDRA_DICT) {
             hydraDictPickBtn.setEnabled(false);
             hydraDictPickBtn.setAlpha(0.5f);
             hydraDictResetBtn.setEnabled(false);
@@ -2185,10 +2488,21 @@ public class MainActivity extends Activity {
                 hydraStartBtn.setEnabled(false);
                 hydraStartBtn.setAlpha(0.5f);
             }
+        } else {
+            hashDictPickBtn.setEnabled(false);
+            hashDictPickBtn.setAlpha(0.5f);
+            hashDictResetBtn.setEnabled(false);
+            hashDictResetBtn.setAlpha(0.5f);
+            hashDictNameView.setText("正在导入字典 " + displayName + " …");
+            if (!hashRunning) {
+                hashStartBtn.setEnabled(false);
+                hashStartBtn.setAlpha(0.5f);
+            }
         }
         String prefix = kind == IMPORT_ARCHIVE ? "archive_"
                 : kind == IMPORT_ARCHIVE_DICT ? "dict_"
-                : kind == IMPORT_DIRB_DICT ? "dirb_dict_" : "hydra_dict_";
+                : kind == IMPORT_DIRB_DICT ? "dirb_dict_"
+                : kind == IMPORT_HYDRA_DICT ? "hydra_dict_" : "hash_dict_";
         final String dest = ToolEngine.workDir() + "/" + prefix + System.currentTimeMillis() + ext;
         new Thread(() -> {
             String err;
@@ -2204,8 +2518,10 @@ public class MainActivity extends Activity {
                             archiveDictNameView.setText(progress);
                         } else if (kind == IMPORT_DIRB_DICT) {
                             dirbDictNameView.setText(progress);
-                        } else {
+                        } else if (kind == IMPORT_HYDRA_DICT) {
                             hydraDictNameView.setText(progress);
+                        } else {
+                            hashDictNameView.setText(progress);
                         }
                     }));
                 }
@@ -2239,7 +2555,7 @@ public class MainActivity extends Activity {
                         dirbStartBtn.setEnabled(true);
                         dirbStartBtn.setAlpha(1f);
                     }
-                } else {
+                } else if (kind == IMPORT_HYDRA_DICT) {
                     hydraDictPickBtn.setEnabled(true);
                     hydraDictPickBtn.setAlpha(1f);
                     hydraDictResetBtn.setEnabled(true);
@@ -2247,6 +2563,15 @@ public class MainActivity extends Activity {
                     if (!hydraRunning) {
                         hydraStartBtn.setEnabled(true);
                         hydraStartBtn.setAlpha(1f);
+                    }
+                } else {
+                    hashDictPickBtn.setEnabled(true);
+                    hashDictPickBtn.setAlpha(1f);
+                    hashDictResetBtn.setEnabled(true);
+                    hashDictResetBtn.setAlpha(1f);
+                    if (!hashRunning) {
+                        hashStartBtn.setEnabled(true);
+                        hashStartBtn.setAlpha(1f);
                     }
                 }
                 if (finalErr == null) {
@@ -2267,11 +2592,16 @@ public class MainActivity extends Activity {
                         dirbDictNameView.setText("当前字典：" + displayName);
                         dirbDictNameView.setTextColor(C_PRIMARY_DARK);
                         dirbDictResetBtn.setVisibility(View.VISIBLE);
-                    } else {
+                    } else if (kind == IMPORT_HYDRA_DICT) {
                         hydraDictPath = dest;
                         hydraDictNameView.setText("当前字典：" + displayName);
                         hydraDictNameView.setTextColor(C_PRIMARY_DARK);
                         hydraDictResetBtn.setVisibility(View.VISIBLE);
+                    } else {
+                        hashDictPath = dest;
+                        hashDictNameView.setText("当前字典：" + displayName);
+                        hashDictNameView.setTextColor(C_PRIMARY_DARK);
+                        hashDictResetBtn.setVisibility(View.VISIBLE);
                     }
                 } else {
                     toast("文件导入失败：" + finalErr);
@@ -2281,8 +2611,10 @@ public class MainActivity extends Activity {
                         archiveDictNameView.setText("字典导入失败，请重新选择");
                     } else if (kind == IMPORT_DIRB_DICT) {
                         dirbDictNameView.setText("字典导入失败，请重新选择");
-                    } else {
+                    } else if (kind == IMPORT_HYDRA_DICT) {
                         hydraDictNameView.setText("字典导入失败，请重新选择");
+                    } else {
+                        hashDictNameView.setText("字典导入失败，请重新选择");
                     }
                 }
             });
@@ -3107,6 +3439,15 @@ public class MainActivity extends Activity {
         userLp.leftMargin = dp(10);
         hydraUserLayout.setLayoutParams(userLp);
 
+        hydraPathLayout = addSqlInput(inner, "认证路径（HTTP 基本认证）",
+                "默认检测根路径 /，可改为 /admin 等", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, 0);
+        hydraPathInput = (TextInputEditText) hydraPathLayout.getEditText();
+        hydraPathInput.setText("/");
+        LinearLayout.LayoutParams pathLp = (LinearLayout.LayoutParams) hydraPathLayout.getLayoutParams();
+        pathLp.topMargin = dp(12);
+        hydraPathLayout.setLayoutParams(pathLp);
+        hydraPathLayout.setVisibility(View.GONE);
+
         TextView serviceLabel = makeText("服务类型", 13, C_TEXT, true, false);
         LinearLayout.LayoutParams serviceLabelLp = matchWrapLp();
         serviceLabelLp.topMargin = dp(16);
@@ -3140,7 +3481,7 @@ public class MainActivity extends Activity {
         hydraSvcTelnetBtn.setOnClickListener(v -> selectHydraService(3));
         hydraSvcHttpBtn.setOnClickListener(v -> selectHydraService(4));
 
-        TextView serviceHint = makeText("选择服务后会自动填入默认端口；HTTP 基本认证默认检测根路径。",
+        TextView serviceHint = makeText("选择服务后会自动填入默认端口；HTTP 基本认证会先探测认证方式，目标需返回 401 + Basic 质询。",
                 11, C_MUTED, false, false);
         serviceHint.setLineSpacing(dp(3), 1.0f);
         LinearLayout.LayoutParams serviceHintLp = matchWrapLp();
@@ -3257,6 +3598,9 @@ public class MainActivity extends Activity {
         applySqlOptionStyle(hydraSvcFtpBtn, hydraService == 2);
         applySqlOptionStyle(hydraSvcTelnetBtn, hydraService == 3);
         applySqlOptionStyle(hydraSvcHttpBtn, hydraService == 4);
+        if (hydraPathLayout != null) {
+            hydraPathLayout.setVisibility(hydraService == 4 ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void setHydraRunningUi(boolean running) {
@@ -3264,6 +3608,7 @@ public class MainActivity extends Activity {
         hydraHostInput.setEnabled(!running);
         hydraPortInput.setEnabled(!running);
         hydraUserInput.setEnabled(!running);
+        hydraPathInput.setEnabled(!running);
         hydraSvcSshBtn.setEnabled(!running);
         hydraSvcMysqlBtn.setEnabled(!running);
         hydraSvcFtpBtn.setEnabled(!running);
@@ -3329,35 +3674,58 @@ public class MainActivity extends Activity {
             return;
         }
         hydraUserLayout.setError(null);
+
+        String path = "/";
+        if (hydraService == 4) {
+            String rawPath = hydraPathInput.getText() == null ? "" : hydraPathInput.getText().toString().trim();
+            if (rawPath.isEmpty()) {
+                rawPath = "/";
+            }
+            if (rawPath.matches(".*\\s.*")) {
+                hydraPathLayout.setError("路径不能包含空白字符");
+                return;
+            }
+            if (rawPath.matches("(?i)^https?://.*")) {
+                hydraPathLayout.setError("只填路径即可，例如 / 或 /admin");
+                return;
+            }
+            if (!rawPath.startsWith("/")) {
+                rawPath = "/" + rawPath;
+            }
+            hydraPathLayout.setError(null);
+            hydraPathInput.setText(rawPath);
+            path = rawPath;
+        }
+
         if (!ensureRuntimeAndPermission()) {
             return;
         }
         hideKeyboard();
 
-        String dict = TextUtils.isEmpty(hydraDictPath)
-                ? ToolEngine.PREFIX + "/share/john/password.lst" : hydraDictPath;
-        String serviceName = hydraServiceName(hydraService);
-        StringBuilder args = new StringBuilder();
-        args.append(" -l ").append(ToolEngine.shellQuote(user));
-        args.append(" -P ").append(ToolEngine.shellQuote(dict));
-        args.append(" -s ").append(port);
-        args.append(" -t 4 -f -I -V ");
-        args.append(ToolEngine.shellQuote(host));
-        args.append(" ").append(serviceName);
-        if ("http-get".equals(serviceName)) {
-            args.append(" /");
-        }
+        hydraActiveHost = host;
+        hydraActivePort = port;
+        hydraActiveUser = user;
+        hydraActiveService = hydraService;
+        hydraActivePath = path;
+        hydraActiveDictLabel = TextUtils.isEmpty(hydraDictPath)
+                ? "内置大字典（password.lst）" : String.valueOf(hydraDictNameView.getText());
 
         hydraFound = false;
         hydraFoundHost = "";
         hydraFoundLogin = "";
         hydraFoundPassword = "";
+        hydraCompleted = false;
+        hydraProbing = false;
+        hydraErrorLines.clear();
         hydraPendingLine.setLength(0);
         hydraOutputBuffer.setLength(0);
         hydraOutputBuffer.append("$ 目标：").append(host).append(":").append(port)
                 .append("  ·  服务：").append(hydraServiceDisplay(hydraService)).append("\n");
+        if (hydraService == 4) {
+            hydraOutputBuffer.append("$ 认证路径：").append(path).append("\n");
+        }
         hydraOutputBuffer.append("$ 用户名：").append(user).append("\n");
-        hydraOutputBuffer.append("$ 字典：").append(TextUtils.isEmpty(hydraDictPath) ? "内置大字典（password.lst）" : hydraDictNameView.getText()).append("\n\n");
+        hydraOutputBuffer.append("$ 字典：").append(hydraActiveDictLabel).append("\n\n");
         hydraOutputView.setText(hydraOutputBuffer);
         hydraSummaryView.setVisibility(View.GONE);
         hydraSummaryView.setText("");
@@ -3370,6 +3738,149 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(elapsedTicker);
         ui.postDelayed(elapsedTicker, 1000);
 
+        if (hydraService == 4) {
+            hydraProbing = true;
+            hydraStatusView.setText("正在探测目标 HTTP 认证方式…");
+            appendToOutput(hydraOutputBuffer, hydraOutputView, hydraOutputScroll,
+                    "[预检] GET " + hydraHttpUrl(host, port, path) + "\n");
+            runHydraHttpPreflight(host, port, path);
+            return;
+        }
+        startHydraEngine();
+    }
+
+    private String hydraHttpUrl(String host, int port, String path) {
+        String h = host;
+        if (h.contains(":") && !h.startsWith("[")) {
+            h = "[" + h + "]";
+        }
+        return "http://" + h + ":" + port + path;
+    }
+
+    private void runHydraHttpPreflight(final String host, final int port, final String path) {
+        new Thread(() -> {
+            String out;
+            try {
+                String curlArgs = "-s -S -o /dev/null -D - --max-time 8 -H 'Connection: close' "
+                        + ToolEngine.shellQuote(hydraHttpUrl(host, port, path));
+                String script = ToolEngine.buildScript("curl", curlArgs);
+                out = ToolEngine.runShellCapture(script, 15);
+            } catch (Throwable t) {
+                out = "curl-error: " + t.getMessage();
+            }
+            final String captured = out == null ? "" : out;
+            ui.post(() -> {
+                if (!hydraRunning || !hydraProbing) {
+                    return;
+                }
+                hydraProbing = false;
+                handleHydraHttpPreflight(captured, host, port, path);
+            });
+        }, "dcl-hydra-preflight").start();
+    }
+
+    private void handleHydraHttpPreflight(String output, String host, int port, String path) {
+        int status = 0;
+        String statusLine = "";
+        String authHeader = "";
+        String[] lines = output.split("\\r?\\n");
+        for (String raw : lines) {
+            String line = raw == null ? "" : raw.trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+            if (line.regionMatches(true, 0, "HTTP/", 0, 5)) {
+                int sp = line.indexOf(' ');
+                if (sp > 0) {
+                    String rest = line.substring(sp).trim();
+                    int sp2 = rest.indexOf(' ');
+                    String code = sp2 > 0 ? rest.substring(0, sp2) : rest;
+                    if (code.matches("\\d{3}")) {
+                        status = Integer.parseInt(code);
+                        statusLine = line;
+                    }
+                }
+            } else if (line.regionMatches(true, 0, "WWW-Authenticate:", 0, 17)) {
+                authHeader = line;
+            }
+        }
+        String url = hydraHttpUrl(host, port, path);
+        if (status == 0) {
+            // 没拿到任何 HTTP 响应：把 curl 的真实报错带出来，避免误报“未找到凭据”
+            String detail = output.trim();
+            if (detail.length() > 220) {
+                detail = detail.substring(detail.length() - 220);
+            }
+            String tip = detail.isEmpty() ? "" : "\n" + detail;
+            blockHydraByPreflight("无法连接目标",
+                    "无法获取 HTTP 响应：" + url + "\n请确认主机和端口可达，且目标在该端口提供的是 HTTP（不是 HTTPS）；如为 HTTPS 请勿使用 HTTP 基本认证模式。" + tip,
+                    "[预检] 未收到 HTTP 响应" + (detail.isEmpty() ? "" : "：" + detail.replace('\n', ' ')));
+            return;
+        }
+        appendToOutput(hydraOutputBuffer, hydraOutputView, hydraOutputScroll,
+                "[预检] " + statusLine + (authHeader.isEmpty() ? "" : "\n[预检] " + authHeader) + "\n");
+        if (status == 401) {
+            boolean basic = authHeader.toLowerCase(Locale.US).contains("basic");
+            appendToOutput(hydraOutputBuffer, hydraOutputView, hydraOutputScroll,
+                    basic ? "[预检] 目标已发起 HTTP Basic 认证质询，开始字典检测。\n\n"
+                            : "[预检] 目标要求认证但未声明 Basic，Hydra 将自动尝试识别认证方式。\n\n");
+            startHydraEngine();
+            return;
+        }
+        if (status == 403 || status == 404) {
+            blockHydraByPreflight("路径未受 Basic 认证保护",
+                    "目标路径返回 HTTP " + status + "，没有返回 401 认证质询。\n请检查认证路径是否正确（例如 /admin、/manager），该模式仅适用于返回 401 + WWW-Authenticate: Basic 的接口。",
+                    "[预检] 目标返回 HTTP " + status + "，未发起 Basic 认证质询");
+        } else if (status >= 300 && status < 400) {
+            blockHydraByPreflight("目标未启用 Basic 认证",
+                    "目标路径返回 HTTP " + status + "（重定向），没有要求 Basic 认证。\n该模式下 Hydra 会把重定向误判为成功，请更换为真正返回 401 的受保护路径。",
+                    "[预检] 目标返回 HTTP " + status + "，未发起 Basic 认证质询");
+        } else if (status >= 200 && status < 300) {
+            blockHydraByPreflight("目标未启用 Basic 认证",
+                    "目标路径返回 HTTP " + status + "，无需认证即可访问，未启用 HTTP 基本认证。\n请更换为真正返回 401 + WWW-Authenticate: Basic 的路径后再试。",
+                    "[预检] 目标返回 HTTP " + status + "，未发起 Basic 认证质询");
+        } else {
+            blockHydraByPreflight("目标响应异常",
+                    "目标返回 HTTP " + status + "，服务可能暂时不可用，请稍后重试或检查端口与路径。",
+                    "[预检] 目标返回 HTTP " + status);
+        }
+    }
+
+    private void blockHydraByPreflight(String statusText, String summary, String logLine) {
+        appendToOutput(hydraOutputBuffer, hydraOutputView, hydraOutputScroll, logLine + "\n[检测未开始]\n");
+        hydraRunning = false;
+        hydraProbing = false;
+        hydraSession = null;
+        hydraStartedAt = 0;
+        ui.removeCallbacks(elapsedTicker);
+        hydraProgress.setVisibility(View.GONE);
+        setHydraRunningUi(false);
+        refreshHydraServices();
+        hydraStatusView.setTextColor(C_RED);
+        hydraStatusView.setText("未开始检测 · " + statusText);
+        hydraSummaryView.setVisibility(View.VISIBLE);
+        hydraSummaryView.setBackground(roundedFill(C_RED_CONTAINER, 14));
+        hydraSummaryView.setTextColor(C_RED);
+        hydraSummaryView.setText(summary);
+    }
+
+    private void startHydraEngine() {
+        String dict = TextUtils.isEmpty(hydraDictPath)
+                ? ToolEngine.PREFIX + "/share/john/password.lst" : hydraDictPath;
+        String serviceName = hydraServiceName(hydraActiveService);
+        StringBuilder args = new StringBuilder();
+        args.append(" -l ").append(ToolEngine.shellQuote(hydraActiveUser));
+        args.append(" -P ").append(ToolEngine.shellQuote(dict));
+        args.append(" -s ").append(hydraActivePort);
+        args.append(" -t 4 -f -I -V ");
+        args.append(ToolEngine.shellQuote(hydraActiveHost));
+        args.append(" ").append(serviceName);
+        if ("http-get".equals(serviceName)) {
+            args.append(" ").append(hydraActivePath);
+        }
+
+        hydraStatusView.setTextColor(C_WARN);
+        hydraStatusView.setText("正在启动 Hydra…");
         String script = ToolEngine.buildScript("hydra", args.toString());
         hydraSession = ToolEngine.start(script, new ToolEngine.OutputCallback() {
             @Override
@@ -3392,6 +3903,11 @@ public class MainActivity extends Activity {
     }
 
     private void stopHydra() {
+        if (hydraProbing) {
+            hydraProbing = false;
+            stopHydraByButtonOrLock("已停止");
+            return;
+        }
         if (hydraSession != null) {
             hydraStopBtn.setEnabled(false);
             hydraStopBtn.setAlpha(0.5f);
@@ -3405,6 +3921,7 @@ public class MainActivity extends Activity {
             hydraSession.stop();
         }
         hydraRunning = false;
+        hydraProbing = false;
         hydraSession = null;
         hydraStartedAt = 0;
         hydraProgress.setVisibility(View.GONE);
@@ -3444,6 +3961,15 @@ public class MainActivity extends Activity {
                 }
             }
         }
+        if (line.contains("target") && line.contains("completed")) {
+            hydraCompleted = true;
+        }
+        if (line.contains("[ERROR]") || line.contains("can not connect") || line.contains("did not resolve")) {
+            String brief = line.length() > 160 ? line.substring(0, 160) + "…" : line;
+            if (hydraErrorLines.size() < 6 && !hydraErrorLines.contains(brief)) {
+                hydraErrorLines.add(brief);
+            }
+        }
     }
 
     private void finishHydra(int exitCode, boolean stopped) {
@@ -3455,6 +3981,7 @@ public class MainActivity extends Activity {
             hydraPendingLine.setLength(0);
         }
         hydraRunning = false;
+        hydraProbing = false;
         hydraSession = null;
         long elapsedMs = hydraStartedAt > 0 ? System.currentTimeMillis() - hydraStartedAt : 0;
         hydraStartedAt = 0;
@@ -3470,6 +3997,14 @@ public class MainActivity extends Activity {
             hydraSummaryView.setBackground(roundedFill(C_RED_CONTAINER, 14));
             hydraSummaryView.setTextColor(C_RED);
             hydraSummaryView.setText("Shizuku 服务未连接\n请返回功能中心重新连接 Shizuku 后再试。");
+            return;
+        }
+        if (exitCode == -3 && !hydraFound) {
+            hydraStatusView.setTextColor(C_RED);
+            hydraStatusView.setText("Hydra 启动失败");
+            hydraSummaryView.setBackground(roundedFill(C_RED_CONTAINER, 14));
+            hydraSummaryView.setTextColor(C_RED);
+            hydraSummaryView.setText("Hydra 进程启动失败，请查看下方执行日志后重试。");
             return;
         }
         if (hydraFound) {
@@ -3494,6 +4029,29 @@ public class MainActivity extends Activity {
             appendToOutput(hydraOutputBuffer, hydraOutputView, hydraOutputScroll, "\n[任务已停止]\n");
             return;
         }
+        if (exitCode != 0 || !hydraCompleted) {
+            // Hydra 异常退出（连不上、参数错误、协议不匹配、所有子进程被禁用等）：
+            // 不再笼统显示“未找到有效凭据”，而是把真实错误和退出码呈现出来。
+            hydraStatusView.setTextColor(C_RED);
+            hydraStatusView.setText("检测异常 · 用时 " + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
+            hydraSummaryView.setBackground(roundedFill(C_RED_CONTAINER, 14));
+            hydraSummaryView.setTextColor(C_RED);
+            StringBuilder sb = new StringBuilder();
+            sb.append("Hydra 未能正常完成检测（退出码 ").append(exitCode).append("）\n");
+            if (!hydraErrorLines.isEmpty()) {
+                sb.append("错误信息：\n");
+                for (String err : hydraErrorLines) {
+                    sb.append("· ").append(err).append("\n");
+                }
+            } else {
+                sb.append("未检测到完整的扫描结果，可能是目标不可达、服务类型不匹配或连接被中断。\n");
+            }
+            sb.append("请确认目标主机和端口可达、服务类型与目标一致；HTTP 基本认证需要目标返回 401 + WWW-Authenticate: Basic。完整输出见下方日志。");
+            hydraSummaryView.setText(sb.toString());
+            appendToOutput(hydraOutputBuffer, hydraOutputView, hydraOutputScroll,
+                    "\n[Hydra 异常结束，退出码 " + exitCode + "]\n");
+            return;
+        }
         hydraStatusView.setTextColor(C_MUTED);
         hydraStatusView.setText("检测完成 · 用时 " + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
         hydraSummaryView.setBackground(roundedFill(C_BLUE_CONTAINER, 14));
@@ -3501,6 +4059,1842 @@ public class MainActivity extends Activity {
         hydraSummaryView.setText("未找到有效凭据\n当前字典中未匹配到可用的用户名密码组合。\n可尝试选择更大的自定义密码字典后重试。");
         appendToOutput(hydraOutputBuffer, hydraOutputView, hydraOutputScroll,
                 "\n[Hydra 执行结束，退出码 " + exitCode + "]\n");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Dictionary generator page
+    // ---------------------------------------------------------------------------------------------
+
+    private String dictGenPresetCharset(int preset) {
+        switch (preset) {
+            case 0: return "0123456789";
+            case 1: return "abcdefghijklmnopqrstuvwxyz";
+            case 2: return "abcdefghijklmnopqrstuvwxyz0123456789";
+            case 3: return "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+            default: return null;
+        }
+    }
+
+    private String dictGenPresetLabel(int preset) {
+        switch (preset) {
+            case 0: return "纯数字";
+            case 1: return "小写字母";
+            case 2: return "字母+数字";
+            case 3: return "大小写+数字";
+            default: return "自定义";
+        }
+    }
+
+    private ScrollView buildDictGenView() {
+        ScrollView page = new ScrollView(this);
+        page.setBackgroundColor(C_BG);
+        page.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(14), dp(20), dp(32));
+
+        content.addView(makeFeatureHeader("字典生成器",
+                "按字符集与长度规则穷举生成密码字典，生成结果可直接用于九头蛇登录审计与哈希爆破。"));
+
+        MaterialCardView card = baseCard();
+        LinearLayout.LayoutParams cardLp = matchWrapLp();
+        cardLp.topMargin = dp(16);
+        content.addView(card, cardLp);
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(18), dp(18), dp(18), dp(18));
+        card.addView(inner, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        inner.addView(makeText("1  字符集", 13, C_TEXT, true, false));
+
+        LinearLayout presetRow1 = new LinearLayout(this);
+        presetRow1.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams presetRow1Lp = matchWrapLp();
+        presetRow1Lp.topMargin = dp(8);
+        inner.addView(presetRow1, presetRow1Lp);
+        dictGenPresetDigitsBtn = makeSqlOptionButton("纯数字");
+        dictGenPresetLowerBtn = makeSqlOptionButton("小写字母");
+        dictGenPresetAlnumBtn = makeSqlOptionButton("字母+数字");
+        addSqlOption(presetRow1, dictGenPresetDigitsBtn, 0);
+        addSqlOption(presetRow1, dictGenPresetLowerBtn, 8);
+        addSqlOption(presetRow1, dictGenPresetAlnumBtn, 8);
+
+        LinearLayout presetRow2 = new LinearLayout(this);
+        presetRow2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams presetRow2Lp = matchWrapLp();
+        presetRow2Lp.topMargin = dp(8);
+        inner.addView(presetRow2, presetRow2Lp);
+        dictGenPresetAllBtn = makeSqlOptionButton("大小写+数字");
+        dictGenPresetCustomBtn = makeSqlOptionButton("自定义");
+        addSqlOption(presetRow2, dictGenPresetAllBtn, 0);
+        addSqlOption(presetRow2, dictGenPresetCustomBtn, 8);
+        // 占位保持与上一行同宽
+        View presetSpacer = new View(this);
+        presetRow2.addView(presetSpacer, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        dictGenPresetDigitsBtn.setOnClickListener(v -> selectDictGenPreset(0));
+        dictGenPresetLowerBtn.setOnClickListener(v -> selectDictGenPreset(1));
+        dictGenPresetAlnumBtn.setOnClickListener(v -> selectDictGenPreset(2));
+        dictGenPresetAllBtn.setOnClickListener(v -> selectDictGenPreset(3));
+        dictGenPresetCustomBtn.setOnClickListener(v -> selectDictGenPreset(4));
+
+        dictGenCharsetLayout = addSqlInput(inner, "字符集",
+                "参与组合的字符，手动编辑后自动切换为自定义", InputType.TYPE_CLASS_TEXT, 10);
+        dictGenCharsetInput = (TextInputEditText) dictGenCharsetLayout.getEditText();
+        dictGenCharsetInput.setText("0123456789");
+        dictGenCharsetInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (dictGenPreset == 4) {
+                    return;
+                }
+                String preset = dictGenPresetCharset(dictGenPreset);
+                String now = s == null ? "" : s.toString();
+                if (preset != null && !preset.equals(now)) {
+                    dictGenPreset = 4;
+                    refreshDictGenPresets();
+                }
+            }
+        });
+
+        LinearLayout lenRow = new LinearLayout(this);
+        lenRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lenRowLp = matchWrapLp();
+        lenRowLp.topMargin = dp(12);
+        inner.addView(lenRow, lenRowLp);
+        dictGenMinLayout = addSqlInput(lenRow, "最小长度",
+                "1–12", InputType.TYPE_CLASS_NUMBER, 0);
+        dictGenMinInput = (TextInputEditText) dictGenMinLayout.getEditText();
+        dictGenMinInput.setText("4");
+        LinearLayout.LayoutParams minLp = (LinearLayout.LayoutParams) dictGenMinLayout.getLayoutParams();
+        minLp.width = 0;
+        minLp.weight = 1f;
+        minLp.topMargin = 0;
+        dictGenMinLayout.setLayoutParams(minLp);
+        dictGenMaxLayout = addSqlInput(lenRow, "最大长度",
+                "≥ 最小长度，≤ 12", InputType.TYPE_CLASS_NUMBER, 0);
+        dictGenMaxInput = (TextInputEditText) dictGenMaxLayout.getEditText();
+        dictGenMaxInput.setText("6");
+        LinearLayout.LayoutParams maxLp = (LinearLayout.LayoutParams) dictGenMaxLayout.getLayoutParams();
+        maxLp.width = 0;
+        maxLp.weight = 1f;
+        maxLp.topMargin = 0;
+        maxLp.leftMargin = dp(10);
+        dictGenMaxLayout.setLayoutParams(maxLp);
+
+        LinearLayout affixRow = new LinearLayout(this);
+        affixRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams affixRowLp = matchWrapLp();
+        affixRowLp.topMargin = dp(12);
+        inner.addView(affixRow, affixRowLp);
+        dictGenPrefixLayout = addSqlInput(affixRow, "固定前缀（可选）",
+                "例如：admin", InputType.TYPE_CLASS_TEXT, 0);
+        dictGenPrefixInput = (TextInputEditText) dictGenPrefixLayout.getEditText();
+        LinearLayout.LayoutParams preLp = (LinearLayout.LayoutParams) dictGenPrefixLayout.getLayoutParams();
+        preLp.width = 0;
+        preLp.weight = 1f;
+        preLp.topMargin = 0;
+        dictGenPrefixLayout.setLayoutParams(preLp);
+        dictGenSuffixLayout = addSqlInput(affixRow, "固定后缀（可选）",
+                "例如：123", InputType.TYPE_CLASS_TEXT, 0);
+        dictGenSuffixInput = (TextInputEditText) dictGenSuffixLayout.getEditText();
+        LinearLayout.LayoutParams sufLp = (LinearLayout.LayoutParams) dictGenSuffixLayout.getLayoutParams();
+        sufLp.width = 0;
+        sufLp.weight = 1f;
+        sufLp.topMargin = 0;
+        sufLp.leftMargin = dp(10);
+        dictGenSuffixLayout.setLayoutParams(sufLp);
+
+        LinearLayout countRow = new LinearLayout(this);
+        countRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams countRowLp = matchWrapLp();
+        countRowLp.topMargin = dp(12);
+        inner.addView(countRow, countRowLp);
+        dictGenLimitLayout = addSqlInput(countRow, "最大生成条数",
+                "1–2000000", InputType.TYPE_CLASS_NUMBER, 0);
+        dictGenLimitInput = (TextInputEditText) dictGenLimitLayout.getEditText();
+        dictGenLimitInput.setText("200000");
+        LinearLayout.LayoutParams limLp = (LinearLayout.LayoutParams) dictGenLimitLayout.getLayoutParams();
+        limLp.width = 0;
+        limLp.weight = 0.46f;
+        limLp.topMargin = 0;
+        dictGenLimitLayout.setLayoutParams(limLp);
+        dictGenNameLayout = addSqlInput(countRow, "输出文件名",
+                "保存在运行时工作目录", InputType.TYPE_CLASS_TEXT, 0);
+        dictGenNameInput = (TextInputEditText) dictGenNameLayout.getEditText();
+        dictGenNameInput.setText("my_dict.txt");
+        LinearLayout.LayoutParams nameLp = (LinearLayout.LayoutParams) dictGenNameLayout.getLayoutParams();
+        nameLp.width = 0;
+        nameLp.weight = 0.54f;
+        nameLp.topMargin = 0;
+        nameLp.leftMargin = dp(10);
+        dictGenNameLayout.setLayoutParams(nameLp);
+
+        TextView dirLabel = makeText("输出目录", 13, C_TEXT, true, false);
+        LinearLayout.LayoutParams dirLabelLp = matchWrapLp();
+        dirLabelLp.topMargin = dp(16);
+        inner.addView(dirLabel, dirLabelLp);
+
+        LinearLayout dirRow = new LinearLayout(this);
+        dirRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams dirRowLp = matchWrapLp();
+        dirRowLp.topMargin = dp(8);
+        inner.addView(dirRow, dirRowLp);
+        dictGenDirWorkBtn = makeSqlOptionButton("工作目录");
+        dictGenDirDownloadBtn = makeSqlOptionButton("下载目录");
+        dictGenDirCustomBtn = makeSqlOptionButton("自定义目录");
+        addSqlOption(dirRow, dictGenDirWorkBtn, 0);
+        addSqlOption(dirRow, dictGenDirDownloadBtn, 8);
+        addSqlOption(dirRow, dictGenDirCustomBtn, 8);
+        dictGenDirWorkBtn.setOnClickListener(v -> selectDictGenDir(0));
+        dictGenDirDownloadBtn.setOnClickListener(v -> selectDictGenDir(1));
+        dictGenDirCustomBtn.setOnClickListener(v -> selectDictGenDir(2));
+
+        dictGenDirLayout = addSqlInput(inner, "输出目录路径",
+                "绝对路径，例如 /sdcard/Download/dicts；不存在会自动创建", InputType.TYPE_CLASS_TEXT, 10);
+        dictGenDirInput = (TextInputEditText) dictGenDirLayout.getEditText();
+        dictGenDirInput.setText(dictGenDirPresetPath(0));
+        dictGenDirInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (dictGenDirPreset == 2) {
+                    return;
+                }
+                String preset = dictGenDirPresetPath(dictGenDirPreset);
+                String now = s == null ? "" : s.toString();
+                if (preset != null && !preset.equals(now)) {
+                    dictGenDirPreset = 2;
+                    refreshDictGenDirs();
+                }
+            }
+        });
+
+        dictGenStartBtn = makeButton("开始生成字典", 0);
+        dictGenStartBtn.setOnClickListener(v -> startDictGen());
+        LinearLayout.LayoutParams startLp = matchWrapLp();
+        startLp.topMargin = dp(14);
+        inner.addView(dictGenStartBtn, startLp);
+
+        dictGenStopBtn = makeButton("停止", 1);
+        dictGenStopBtn.setEnabled(false);
+        dictGenStopBtn.setAlpha(0.5f);
+        dictGenStopBtn.setOnClickListener(v -> stopDictGen());
+        LinearLayout.LayoutParams stopLp = matchWrapLp();
+        stopLp.topMargin = dp(9);
+        inner.addView(dictGenStopBtn, stopLp);
+
+        dictGenProgress = new LinearProgressIndicator(this);
+        dictGenProgress.setIndeterminate(true);
+        dictGenProgress.setIndicatorColor(C_PRIMARY);
+        dictGenProgress.setTrackColor(C_PRIMARY_CONTAINER);
+        dictGenProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progLp = matchWrapLp();
+        progLp.topMargin = dp(14);
+        inner.addView(dictGenProgress, progLp);
+
+        dictGenStatusView = makeText("等待开始", 12, C_MUTED, true, false);
+        dictGenStatusView.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusLp = matchWrapLp();
+        statusLp.topMargin = dp(10);
+        inner.addView(dictGenStatusView, statusLp);
+
+        dictGenSummaryView = makeText("", 13, C_ON_PRIMARY_CONTAINER, true, false);
+        dictGenSummaryView.setLineSpacing(dp(4), 1.0f);
+        dictGenSummaryView.setPadding(dp(13), dp(12), dp(13), dp(12));
+        dictGenSummaryView.setBackground(roundedFill(C_PRIMARY_CONTAINER, 14));
+        dictGenSummaryView.setTextIsSelectable(true);
+        dictGenSummaryView.setVisibility(View.GONE);
+        LinearLayout.LayoutParams sumLp = matchWrapLp();
+        sumLp.topMargin = dp(12);
+        inner.addView(dictGenSummaryView, sumLp);
+
+        LinearLayout useRow = new LinearLayout(this);
+        useRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams useRowLp = matchWrapLp();
+        useRowLp.topMargin = dp(10);
+        inner.addView(useRow, useRowLp);
+        dictGenUseHydraBtn = makeSqlOptionButton("用作九头蛇字典");
+        dictGenUseHashBtn = makeSqlOptionButton("用作哈希爆破字典");
+        dictGenUseHydraBtn.setVisibility(View.GONE);
+        dictGenUseHashBtn.setVisibility(View.GONE);
+        addSqlOption(useRow, dictGenUseHydraBtn, 0);
+        addSqlOption(useRow, dictGenUseHashBtn, 8);
+        dictGenUseHydraBtn.setOnClickListener(v -> {
+            if (TextUtils.isEmpty(dictGenResultPath)) {
+                return;
+            }
+            hydraDictPath = dictGenResultPath;
+            hydraDictNameView.setText("当前字典：" + dictGenResultName);
+            hydraDictNameView.setTextColor(C_PRIMARY_DARK);
+            hydraDictResetBtn.setVisibility(View.VISIBLE);
+            showPage(PAGE_HYDRA);
+            toast("已设为九头蛇当前字典");
+        });
+        dictGenUseHashBtn.setOnClickListener(v -> {
+            if (TextUtils.isEmpty(dictGenResultPath)) {
+                return;
+            }
+            hashDictPath = dictGenResultPath;
+            hashDictNameView.setText("当前字典：" + dictGenResultName);
+            hashDictNameView.setTextColor(C_PRIMARY_DARK);
+            hashDictResetBtn.setVisibility(View.VISIBLE);
+            showPage(PAGE_HASH);
+            toast("已设为哈希爆破当前字典");
+        });
+
+        TextView outLabel = makeText("执行日志", 13, C_TEXT, true, false);
+        LinearLayout.LayoutParams outLabelLp = matchWrapLp();
+        outLabelLp.topMargin = dp(16);
+        inner.addView(outLabel, outLabelLp);
+
+        dictGenOutputScroll = new ScrollView(this);
+        dictGenOutputScroll.setBackground(roundedFill(C_OUTPUT_BG, 12));
+        dictGenOutputScroll.setPadding(dp(12), dp(10), dp(12), dp(10));
+        dictGenOutputView = makeText("准备就绪。设置字符集与长度后点击「开始生成字典」。",
+                11, C_OUTPUT_TEXT, false, true);
+        dictGenOutputView.setLineSpacing(dp(3), 1.0f);
+        dictGenOutputView.setTextIsSelectable(true);
+        dictGenOutputScroll.addView(dictGenOutputView);
+        LinearLayout.LayoutParams outLp = matchWrapLp();
+        outLp.topMargin = dp(8);
+        inner.addView(dictGenOutputScroll, outLp);
+        dictGenOutputScroll.getLayoutParams().height = dp(220);
+
+        refreshDictGenPresets();
+        refreshDictGenDirs();
+        page.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return page;
+    }
+
+    private void selectDictGenPreset(int preset) {
+        if (dictGenRunning) {
+            return;
+        }
+        dictGenPreset = preset;
+        String charset = dictGenPresetCharset(preset);
+        if (charset != null) {
+            dictGenCharsetInput.setText(charset);
+            dictGenCharsetLayout.setError(null);
+        }
+        refreshDictGenPresets();
+    }
+
+    private void refreshDictGenPresets() {
+        applySqlOptionStyle(dictGenPresetDigitsBtn, dictGenPreset == 0);
+        applySqlOptionStyle(dictGenPresetLowerBtn, dictGenPreset == 1);
+        applySqlOptionStyle(dictGenPresetAlnumBtn, dictGenPreset == 2);
+        applySqlOptionStyle(dictGenPresetAllBtn, dictGenPreset == 3);
+        applySqlOptionStyle(dictGenPresetCustomBtn, dictGenPreset == 4);
+    }
+
+    private String dictGenDirPresetPath(int preset) {
+        switch (preset) {
+            case 0: return ToolEngine.workDir() + "/dicts";
+            case 1: return "/sdcard/Download";
+            default: return null;
+        }
+    }
+
+    private void selectDictGenDir(int preset) {
+        if (dictGenRunning) {
+            return;
+        }
+        dictGenDirPreset = preset;
+        String path = dictGenDirPresetPath(preset);
+        if (path != null) {
+            dictGenDirInput.setText(path);
+            dictGenDirLayout.setError(null);
+        }
+        refreshDictGenDirs();
+    }
+
+    private void refreshDictGenDirs() {
+        applySqlOptionStyle(dictGenDirWorkBtn, dictGenDirPreset == 0);
+        applySqlOptionStyle(dictGenDirDownloadBtn, dictGenDirPreset == 1);
+        applySqlOptionStyle(dictGenDirCustomBtn, dictGenDirPreset == 2);
+    }
+
+    private void setDictGenRunningUi(boolean running) {
+        dictGenRunning = running;
+        dictGenCharsetInput.setEnabled(!running);
+        dictGenMinInput.setEnabled(!running);
+        dictGenMaxInput.setEnabled(!running);
+        dictGenPrefixInput.setEnabled(!running);
+        dictGenSuffixInput.setEnabled(!running);
+        dictGenLimitInput.setEnabled(!running);
+        dictGenNameInput.setEnabled(!running);
+        dictGenDirInput.setEnabled(!running);
+        float alpha = running ? 0.45f : 1f;
+        dictGenDirWorkBtn.setEnabled(!running);
+        dictGenDirDownloadBtn.setEnabled(!running);
+        dictGenDirCustomBtn.setEnabled(!running);
+        dictGenDirWorkBtn.setAlpha(alpha);
+        dictGenDirDownloadBtn.setAlpha(alpha);
+        dictGenDirCustomBtn.setAlpha(alpha);
+        dictGenPresetDigitsBtn.setEnabled(!running);
+        dictGenPresetLowerBtn.setEnabled(!running);
+        dictGenPresetAlnumBtn.setEnabled(!running);
+        dictGenPresetAllBtn.setEnabled(!running);
+        dictGenPresetCustomBtn.setEnabled(!running);
+        dictGenPresetDigitsBtn.setAlpha(alpha);
+        dictGenPresetLowerBtn.setAlpha(alpha);
+        dictGenPresetAlnumBtn.setAlpha(alpha);
+        dictGenPresetAllBtn.setAlpha(alpha);
+        dictGenPresetCustomBtn.setAlpha(alpha);
+        dictGenStartBtn.setEnabled(!running);
+        dictGenStartBtn.setAlpha(running ? 0.5f : 1f);
+        dictGenStopBtn.setEnabled(running);
+        dictGenStopBtn.setAlpha(running ? 1f : 0.5f);
+    }
+
+    private void startDictGen() {
+        if (dictGenRunning || importing) {
+            return;
+        }
+        String rawCharset = dictGenCharsetInput.getText() == null ? "" : dictGenCharsetInput.getText().toString();
+        if (rawCharset.isEmpty()) {
+            dictGenCharsetLayout.setError("字符集不能为空");
+            return;
+        }
+        if (rawCharset.matches(".*\\s.*")) {
+            dictGenCharsetLayout.setError("字符集不能包含空白字符");
+            return;
+        }
+        // 去重并保持顺序
+        StringBuilder csb = new StringBuilder();
+        for (int i = 0; i < rawCharset.length(); i++) {
+            char c = rawCharset.charAt(i);
+            if (csb.indexOf(String.valueOf(c)) < 0) {
+                csb.append(c);
+            }
+        }
+        String charset = csb.toString();
+        if (charset.length() > 95) {
+            dictGenCharsetLayout.setError("字符集最多 95 个不同字符");
+            return;
+        }
+        dictGenCharsetLayout.setError(null);
+        if (!charset.equals(rawCharset)) {
+            dictGenCharsetInput.setText(charset);
+        }
+
+        int minLen;
+        int maxLen;
+        try {
+            minLen = Integer.parseInt(dictGenMinInput.getText() == null ? "" : dictGenMinInput.getText().toString().trim());
+            maxLen = Integer.parseInt(dictGenMaxInput.getText() == null ? "" : dictGenMaxInput.getText().toString().trim());
+        } catch (Throwable t) {
+            dictGenMinLayout.setError("长度必须是数字");
+            return;
+        }
+        if (minLen < 1 || maxLen < 1 || minLen > 12 || maxLen > 12) {
+            dictGenMinLayout.setError("长度范围需在 1–12 之间");
+            return;
+        }
+        if (maxLen < minLen) {
+            dictGenMaxLayout.setError("最大长度不能小于最小长度");
+            return;
+        }
+        dictGenMinLayout.setError(null);
+        dictGenMaxLayout.setError(null);
+
+        String prefix = dictGenPrefixInput.getText() == null ? "" : dictGenPrefixInput.getText().toString();
+        String suffix = dictGenSuffixInput.getText() == null ? "" : dictGenSuffixInput.getText().toString();
+        if (prefix.matches(".*[\\r\\n].*") || suffix.matches(".*[\\r\\n].*")) {
+            dictGenPrefixLayout.setError("前缀/后缀不能包含换行");
+            return;
+        }
+        dictGenPrefixLayout.setError(null);
+        dictGenSuffixLayout.setError(null);
+
+        int limit;
+        try {
+            limit = Integer.parseInt(dictGenLimitInput.getText() == null ? "" : dictGenLimitInput.getText().toString().trim());
+        } catch (Throwable t) {
+            dictGenLimitLayout.setError("条数必须是数字");
+            return;
+        }
+        if (limit < 1 || limit > 2000000) {
+            dictGenLimitLayout.setError("最大生成条数需在 1–2000000 之间");
+            return;
+        }
+        dictGenLimitLayout.setError(null);
+
+        String fileName = dictGenNameInput.getText() == null ? "" : dictGenNameInput.getText().toString().trim();
+        if (fileName.isEmpty()) {
+            fileName = "my_dict.txt";
+        }
+        fileName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (!fileName.toLowerCase(Locale.US).endsWith(".txt")) {
+            fileName = fileName + ".txt";
+        }
+        if (fileName.length() > 60) {
+            fileName = fileName.substring(0, 56) + ".txt";
+        }
+        dictGenNameInput.setText(fileName);
+
+        if (!ensureRuntimeAndPermission()) {
+            return;
+        }
+        hideKeyboard();
+
+        // 预估总数
+        long total = 0;
+        long base = charset.length();
+        for (int len = minLen; len <= maxLen; len++) {
+            long lines = 1;
+            for (int i = 0; i < len; i++) {
+                lines *= base;
+                if (lines > limit) {
+                    lines = limit + 1L;
+                    break;
+                }
+            }
+            total += lines;
+            if (total > limit) {
+                total = limit + 1L;
+                break;
+            }
+        }
+        boolean truncated = total > limit;
+        long planned = truncated ? limit : total;
+
+        String outDir = dictGenDirInput.getText() == null ? "" : dictGenDirInput.getText().toString().trim();
+        if (outDir.isEmpty()) {
+            outDir = ToolEngine.workDir() + "/dicts";
+        }
+        if (outDir.matches(".*\\s.*")) {
+            dictGenDirLayout.setError("输出目录不能包含空白字符");
+            return;
+        }
+        if (!outDir.startsWith("/")) {
+            dictGenDirLayout.setError("请填写以 / 开头的绝对路径，例如 /sdcard/Download/dicts");
+            return;
+        }
+        if (outDir.contains("..")) {
+            dictGenDirLayout.setError("输出目录不能包含 ..");
+            return;
+        }
+        if (outDir.length() > 160) {
+            dictGenDirLayout.setError("输出目录路径过长");
+            return;
+        }
+        while (outDir.length() > 1 && outDir.endsWith("/")) {
+            outDir = outDir.substring(0, outDir.length() - 1);
+        }
+        dictGenDirLayout.setError(null);
+        dictGenDirInput.setText(outDir);
+        String dest = outDir + "/" + fileName;
+        dictGenResultPath = "";
+        dictGenResultName = "";
+        dictGenGeneratedCount = 0;
+        dictGenFinishedOk = false;
+        dictGenPendingLine.setLength(0);
+        dictGenOutputBuffer.setLength(0);
+        dictGenOutputBuffer.append("$ 字符集：").append(charset.length() > 60 ? charset.substring(0, 60) + "…" : charset)
+                .append("（").append(charset.length()).append(" 个字符）\n");
+        dictGenOutputBuffer.append("$ 长度：").append(minLen).append("–").append(maxLen)
+                .append("  ·  前缀：").append(prefix.isEmpty() ? "无" : prefix)
+                .append("  ·  后缀：").append(suffix.isEmpty() ? "无" : suffix).append("\n");
+        dictGenOutputBuffer.append("$ 计划生成：").append(planned).append(" 条")
+                .append(truncated ? "（已达到最大生成条数上限）" : "").append("\n");
+        dictGenOutputBuffer.append("$ 输出文件：").append(dest).append("\n\n");
+        dictGenOutputView.setText(dictGenOutputBuffer);
+        dictGenSummaryView.setVisibility(View.GONE);
+        dictGenSummaryView.setText("");
+        dictGenStatusView.setTextColor(C_WARN);
+        dictGenStatusView.setText("正在启动生成任务…");
+        dictGenProgress.setVisibility(View.VISIBLE);
+        setDictGenRunningUi(true);
+        refreshDictGenPresets();
+        dictGenStartedAt = System.currentTimeMillis();
+        ui.removeCallbacks(elapsedTicker);
+        ui.postDelayed(elapsedTicker, 1000);
+
+        final String charsetArg = charset;
+        final String prefixArg = prefix;
+        final String suffixArg = suffix;
+        final int limitArg = limit;
+        final String destArg = dest;
+        final boolean truncatedArg = truncated;
+        new Thread(() -> {
+            String py = "import sys, os, itertools, time\n"
+                    + "charset, minl, maxl, prefix, suffix, limit, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], int(sys.argv[6]), sys.argv[7]\n"
+                    + "os.makedirs(os.path.dirname(out), exist_ok=True)\n"
+                    + "count = 0\n"
+                    + "preview = []\n"
+                    + "t0 = time.time()\n"
+                    + "stop = False\n"
+                    + "with open(out, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n"
+                    + "    for L in range(minl, maxl + 1):\n"
+                    + "        for tup in itertools.product(charset, repeat=L):\n"
+                    + "            line = prefix + \"\".join(tup) + suffix\n"
+                    + "            f.write(line + \"\\n\")\n"
+                    + "            count += 1\n"
+                    + "            if len(preview) < 8:\n"
+                    + "                preview.append(line)\n"
+                    + "            if count % 50000 == 0:\n"
+                    + "                print(\"PROGRESS %d\" % count, flush=True)\n"
+                    + "            if count >= limit:\n"
+                    + "                stop = True\n"
+                    + "                break\n"
+                    + "        if stop:\n"
+                    + "            break\n"
+                    + "print(\"PREVIEW \" + \",\".join(preview), flush=True)\n"
+                    + "print(\"DONE %d %d\" % (count, os.path.getsize(out)), flush=True)\n";
+            String args = "-c " + ToolEngine.shellQuote(py) + " "
+                    + ToolEngine.shellQuote(charsetArg) + " " + minLen + " " + maxLen + " "
+                    + ToolEngine.shellQuote(prefixArg) + " " + ToolEngine.shellQuote(suffixArg) + " "
+                    + limitArg + " " + ToolEngine.shellQuote(destArg);
+            final String script = ToolEngine.buildScript("python", args);
+            ui.post(() -> {
+                if (!dictGenRunning) {
+                    return;
+                }
+                dictGenSession = ToolEngine.start(script, new ToolEngine.OutputCallback() {
+                    @Override
+                    public void onOutput(String chunk) {
+                        ui.post(() -> {
+                            if (!dictGenRunning) {
+                                return;
+                            }
+                            String clean = sanitize(chunk);
+                            processDictGenOutput(clean);
+                            if (!clean.contains("PROGRESS ") && !clean.contains("PREVIEW ") && !clean.contains("DONE ")) {
+                                appendToOutput(dictGenOutputBuffer, dictGenOutputView, dictGenOutputScroll, clean);
+                            } else {
+                                appendToOutput(dictGenOutputBuffer, dictGenOutputView, dictGenOutputScroll, clean);
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onFinished(int exitCode, boolean stopped) {
+                        ui.post(() -> finishDictGen(exitCode, stopped, truncatedArg));
+                    }
+                });
+                if (dictGenSession == null) {
+                    finishDictGen(-3, false, truncatedArg);
+                }
+            });
+        }, "dcl-dictgen-launch").start();
+    }
+
+    private void processDictGenOutput(String clean) {
+        dictGenPendingLine.append(clean);
+        int idx;
+        while ((idx = dictGenPendingLine.indexOf("\n")) >= 0) {
+            String line = dictGenPendingLine.substring(0, idx).trim();
+            dictGenPendingLine.delete(0, idx + 1);
+            if (line.startsWith("PROGRESS ")) {
+                try {
+                    dictGenGeneratedCount = Integer.parseInt(line.substring(9).trim());
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    private void stopDictGen() {
+        if (dictGenSession != null) {
+            dictGenStopBtn.setEnabled(false);
+            dictGenStopBtn.setAlpha(0.5f);
+            dictGenStatusView.setText("正在停止…");
+            dictGenSession.stop();
+        }
+    }
+
+    private void stopDictGenByButtonOrLock(String message) {
+        if (dictGenSession != null) {
+            dictGenSession.stop();
+        }
+        dictGenRunning = false;
+        dictGenSession = null;
+        dictGenStartedAt = 0;
+        dictGenProgress.setVisibility(View.GONE);
+        setDictGenRunningUi(false);
+        refreshDictGenPresets();
+        ui.removeCallbacks(elapsedTicker);
+        dictGenStatusView.setTextColor(C_WARN);
+        dictGenStatusView.setText(message);
+    }
+
+    private void finishDictGen(int exitCode, boolean stopped, boolean truncated) {
+        if (!dictGenRunning) {
+            return;
+        }
+        if (dictGenPendingLine.length() > 0) {
+            processDictGenOutput("\n");
+            dictGenPendingLine.setLength(0);
+        }
+        dictGenRunning = false;
+        dictGenSession = null;
+        long elapsedMs = dictGenStartedAt > 0 ? System.currentTimeMillis() - dictGenStartedAt : 0;
+        dictGenStartedAt = 0;
+        ui.removeCallbacks(elapsedTicker);
+        dictGenProgress.setVisibility(View.GONE);
+        setDictGenRunningUi(false);
+        refreshDictGenPresets();
+        dictGenSummaryView.setVisibility(View.VISIBLE);
+
+        String output = dictGenOutputBuffer.toString();
+        int doneCount = -1;
+        long doneBytes = 0;
+        Matcher dm = Pattern.compile("DONE (\\d+) (\\d+)").matcher(output);
+        while (dm.find()) {
+            doneCount = Integer.parseInt(dm.group(1));
+            doneBytes = Long.parseLong(dm.group(2));
+        }
+        String preview = "";
+        Matcher pm = Pattern.compile("PREVIEW (.*)").matcher(output);
+        while (pm.find()) {
+            preview = pm.group(1).trim();
+        }
+
+        if (exitCode == -2) {
+            dictGenStatusView.setTextColor(C_RED);
+            dictGenStatusView.setText("Shizuku 服务未连接");
+            dictGenSummaryView.setBackground(roundedFill(C_RED_CONTAINER, 14));
+            dictGenSummaryView.setTextColor(C_RED);
+            dictGenSummaryView.setText("Shizuku 服务未连接\n请返回功能中心重新连接 Shizuku 后再试。");
+            return;
+        }
+        if (stopped) {
+            dictGenStatusView.setTextColor(C_WARN);
+            dictGenStatusView.setText("已停止 · 用时 " + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
+            dictGenSummaryView.setBackground(roundedFill(C_WARN_CONTAINER, 14));
+            dictGenSummaryView.setTextColor(C_WARN);
+            dictGenSummaryView.setText("字典生成已停止，已写入的内容可能不完整。\n可重新生成并覆盖同名文件。");
+            appendToOutput(dictGenOutputBuffer, dictGenOutputView, dictGenOutputScroll, "\n[任务已停止]\n");
+            return;
+        }
+        if (exitCode != 0 || doneCount <= 0) {
+            dictGenStatusView.setTextColor(C_RED);
+            dictGenStatusView.setText("生成失败 · 用时 " + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
+            dictGenSummaryView.setBackground(roundedFill(C_RED_CONTAINER, 14));
+            dictGenSummaryView.setTextColor(C_RED);
+            String tail = output.trim();
+            if (tail.length() > 260) {
+                tail = tail.substring(tail.length() - 260);
+            }
+            dictGenSummaryView.setText("字典生成失败（退出码 " + exitCode + "）\n"
+                    + "若填写了自定义输出目录，请确认该目录存在且当前环境可写（可改用「下载目录」或默认「工作目录」）。\n" + tail);
+            return;
+        }
+
+        dictGenGeneratedCount = doneCount;
+        dictGenFinishedOk = true;
+        dictGenResultPath = ToolEngine.workDir() + "/dicts/" + dictGenResultName;
+        // resultPath 需要与本次实际 dest 一致，从输出中解析
+        Matcher pathM = Pattern.compile("输出文件：(.*)").matcher(output);
+        if (pathM.find()) {
+            dictGenResultPath = pathM.group(1).trim();
+        }
+        String[] pathParts = dictGenResultPath.split("/");
+        dictGenResultName = pathParts.length > 0 ? pathParts[pathParts.length - 1] : "my_dict.txt";
+        dictGenUseHydraBtn.setVisibility(View.VISIBLE);
+        dictGenUseHashBtn.setVisibility(View.VISIBLE);
+        dictGenStatusView.setTextColor(C_PRIMARY_DARK);
+        dictGenStatusView.setText("生成完成 · " + doneCount + " 条 · 用时 "
+                + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
+        dictGenSummaryView.setBackground(roundedFill(C_PRIMARY_CONTAINER, 14));
+        dictGenSummaryView.setTextColor(C_ON_PRIMARY_CONTAINER);
+        StringBuilder sb = new StringBuilder();
+        sb.append("字典生成完成\n");
+        sb.append("条数：").append(doneCount).append(" 条\n");
+        sb.append("大小：").append(String.format(Locale.US, "%.2f", doneBytes / 1048576.0)).append(" MB\n");
+        if (truncated) {
+            sb.append("说明：已达到「最大生成条数」上限，后续组合未继续生成。\n");
+        }
+        if (!preview.isEmpty()) {
+            sb.append("前几行预览：\n").append(preview.replace(",", "  ·  ")).append("\n");
+        }
+        String savedDir = "";
+        int slash = dictGenResultPath.lastIndexOf('/');
+        if (slash > 0) {
+            savedDir = dictGenResultPath.substring(0, slash);
+        }
+        sb.append("已保存至 ").append(savedDir).append("\n文件名：").append(dictGenResultName)
+                .append("\n可直接用于九头蛇或哈希爆破。");
+        dictGenSummaryView.setText(sb.toString());
+        appendToOutput(dictGenOutputBuffer, dictGenOutputView, dictGenOutputScroll,
+                "\n[字典生成完成，共 " + doneCount + " 条]\n");
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Hash identify / crack page
+    // ---------------------------------------------------------------------------------------------
+
+    private ScrollView buildHashView() {
+        ScrollView page = new ScrollView(this);
+        page.setBackgroundColor(C_BG);
+        page.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(14), dp(20), dp(32));
+
+        content.addView(makeFeatureHeader("哈希识别与爆破",
+                "粘贴一个哈希值，自动识别常见哈希类型，并调用 John the Ripper 使用字典恢复明文。"));
+
+        MaterialCardView card = baseCard();
+        LinearLayout.LayoutParams cardLp = matchWrapLp();
+        cardLp.topMargin = dp(16);
+        content.addView(card, cardLp);
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(18), dp(18), dp(18), dp(18));
+        card.addView(inner, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        inner.addView(makeText("1  输入哈希值", 13, C_TEXT, true, false));
+
+        hashInputLayout = addSqlInput(inner, "哈希值",
+                "支持 32/40/64/128 位十六进制，$2a$、$1$、$5$、$6$、$P$ 等格式",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                        | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 8);
+        hashInput = (TextInputEditText) hashInputLayout.getEditText();
+        hashInput.setSingleLine(false);
+        hashInput.setMinLines(2);
+        hashInput.setMaxLines(4);
+        hashInput.setTypeface(Typeface.MONOSPACE);
+        hashInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+
+        hashIdentifyBtn = makeButton("识别哈希类型", 1);
+        hashIdentifyBtn.setOnClickListener(v -> identifyHash());
+        LinearLayout.LayoutParams idBtnLp = matchWrapLp();
+        idBtnLp.topMargin = dp(8);
+        inner.addView(hashIdentifyBtn, idBtnLp);
+
+        hashIdentifyView = makeText("尚未识别。输入哈希后点击「识别哈希类型」。", 12, C_MUTED, false, true);
+        hashIdentifyView.setLineSpacing(dp(4), 1.0f);
+        hashIdentifyView.setPadding(dp(12), dp(11), dp(12), dp(11));
+        hashIdentifyView.setBackground(roundedFill(C_SURFACE_ALT, 12));
+        hashIdentifyView.setTextIsSelectable(true);
+        LinearLayout.LayoutParams idViewLp = matchWrapLp();
+        idViewLp.topMargin = dp(10);
+        inner.addView(hashIdentifyView, idViewLp);
+
+        TextView typeLabel = makeText("2  哈希类型（自动识别失败时可手动指定）", 13, C_TEXT, true, false);
+        LinearLayout.LayoutParams typeLabelLp = matchWrapLp();
+        typeLabelLp.topMargin = dp(16);
+        inner.addView(typeLabel, typeLabelLp);
+
+        LinearLayout typeRow1 = new LinearLayout(this);
+        typeRow1.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams typeRow1Lp = matchWrapLp();
+        typeRow1Lp.topMargin = dp(8);
+        inner.addView(typeRow1, typeRow1Lp);
+        hashTypeAutoBtn = makeSqlOptionButton("自动识别");
+        hashTypeMd5Btn = makeSqlOptionButton("MD5");
+        hashTypeNtlmBtn = makeSqlOptionButton("NTLM");
+        hashTypeSha1Btn = makeSqlOptionButton("SHA-1");
+        addSqlOption(typeRow1, hashTypeAutoBtn, 0);
+        addSqlOption(typeRow1, hashTypeMd5Btn, 8);
+        addSqlOption(typeRow1, hashTypeNtlmBtn, 8);
+        addSqlOption(typeRow1, hashTypeSha1Btn, 8);
+
+        LinearLayout typeRow2 = new LinearLayout(this);
+        typeRow2.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams typeRow2Lp = matchWrapLp();
+        typeRow2Lp.topMargin = dp(8);
+        inner.addView(typeRow2, typeRow2Lp);
+        hashTypeSha256Btn = makeSqlOptionButton("SHA-256");
+        hashTypeSha512Btn = makeSqlOptionButton("SHA-512");
+        hashTypeBcryptBtn = makeSqlOptionButton("bcrypt");
+        hashTypePhpassBtn = makeSqlOptionButton("phpass");
+        addSqlOption(typeRow2, hashTypeSha256Btn, 0);
+        addSqlOption(typeRow2, hashTypeSha512Btn, 8);
+        addSqlOption(typeRow2, hashTypeBcryptBtn, 8);
+        addSqlOption(typeRow2, hashTypePhpassBtn, 8);
+
+        hashTypeAutoBtn.setOnClickListener(v -> selectHashType(0));
+        hashTypeMd5Btn.setOnClickListener(v -> selectHashType(1));
+        hashTypeNtlmBtn.setOnClickListener(v -> selectHashType(2));
+        hashTypeSha1Btn.setOnClickListener(v -> selectHashType(3));
+        hashTypeSha256Btn.setOnClickListener(v -> selectHashType(4));
+        hashTypeSha512Btn.setOnClickListener(v -> selectHashType(5));
+        hashTypeBcryptBtn.setOnClickListener(v -> selectHashType(6));
+        hashTypePhpassBtn.setOnClickListener(v -> selectHashType(7));
+
+        TextView dictLabel = makeText("3  密码字典（可选）", 13, C_TEXT, true, false);
+        LinearLayout.LayoutParams dictLabelLp = matchWrapLp();
+        dictLabelLp.topMargin = dp(16);
+        inner.addView(dictLabel, dictLabelLp);
+
+        hashDictPickBtn = makeButton("选择自定义密码字典", 1);
+        hashDictPickBtn.setOnClickListener(v -> pickFile(REQ_PICK_HASH_DICT));
+        LinearLayout.LayoutParams pickLp = matchWrapLp();
+        pickLp.topMargin = dp(8);
+        inner.addView(hashDictPickBtn, pickLp);
+
+        hashDictNameView = makeText("当前字典：内置大字典（password.lst）", 12, C_MUTED, false, true);
+        hashDictNameView.setPadding(dp(12), dp(10), dp(12), dp(10));
+        hashDictNameView.setBackground(roundedFill(C_SURFACE_ALT, 12));
+        LinearLayout.LayoutParams dictNameLp = matchWrapLp();
+        dictNameLp.topMargin = dp(10);
+        inner.addView(hashDictNameView, dictNameLp);
+
+        hashDictResetBtn = makeButton("恢复使用内置字典", 2);
+        hashDictResetBtn.setVisibility(View.GONE);
+        hashDictResetBtn.setOnClickListener(v -> {
+            if (hashRunning) {
+                return;
+            }
+            hashDictPath = "";
+            hashDictNameView.setText("当前字典：内置大字典（password.lst）");
+            hashDictNameView.setTextColor(C_MUTED);
+            hashDictResetBtn.setVisibility(View.GONE);
+        });
+        inner.addView(hashDictResetBtn, wrapLp());
+
+        hashStartBtn = makeButton("开始哈希爆破", 0);
+        hashStartBtn.setOnClickListener(v -> startHashCrack());
+        LinearLayout.LayoutParams startLp = matchWrapLp();
+        startLp.topMargin = dp(12);
+        inner.addView(hashStartBtn, startLp);
+
+        hashStopBtn = makeButton("停止", 1);
+        hashStopBtn.setEnabled(false);
+        hashStopBtn.setAlpha(0.5f);
+        hashStopBtn.setOnClickListener(v -> stopHashCrack());
+        LinearLayout.LayoutParams stopLp = matchWrapLp();
+        stopLp.topMargin = dp(9);
+        inner.addView(hashStopBtn, stopLp);
+
+        hashProgress = new LinearProgressIndicator(this);
+        hashProgress.setIndeterminate(true);
+        hashProgress.setIndicatorColor(C_PRIMARY);
+        hashProgress.setTrackColor(C_PRIMARY_CONTAINER);
+        hashProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progLp = matchWrapLp();
+        progLp.topMargin = dp(14);
+        inner.addView(hashProgress, progLp);
+
+        hashStatusView = makeText("等待开始", 12, C_MUTED, true, false);
+        hashStatusView.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusLp = matchWrapLp();
+        statusLp.topMargin = dp(10);
+        inner.addView(hashStatusView, statusLp);
+
+        hashSummaryView = makeText("", 13, C_ON_PRIMARY_CONTAINER, true, false);
+        hashSummaryView.setLineSpacing(dp(4), 1.0f);
+        hashSummaryView.setPadding(dp(13), dp(12), dp(13), dp(12));
+        hashSummaryView.setBackground(roundedFill(C_PRIMARY_CONTAINER, 14));
+        hashSummaryView.setTextIsSelectable(true);
+        hashSummaryView.setVisibility(View.GONE);
+        LinearLayout.LayoutParams sumLp = matchWrapLp();
+        sumLp.topMargin = dp(12);
+        inner.addView(hashSummaryView, sumLp);
+
+        TextView outLabel = makeText("执行日志", 13, C_TEXT, true, false);
+        LinearLayout.LayoutParams outLabelLp = matchWrapLp();
+        outLabelLp.topMargin = dp(16);
+        inner.addView(outLabel, outLabelLp);
+
+        hashOutputScroll = new ScrollView(this);
+        hashOutputScroll.setBackground(roundedFill(C_OUTPUT_BG, 12));
+        hashOutputScroll.setPadding(dp(12), dp(10), dp(12), dp(10));
+        hashOutputView = makeText("准备就绪。输入哈希并选择类型后点击「开始哈希爆破」。",
+                11, C_OUTPUT_TEXT, false, true);
+        hashOutputView.setLineSpacing(dp(3), 1.0f);
+        hashOutputView.setTextIsSelectable(true);
+        hashOutputScroll.addView(hashOutputView);
+        LinearLayout.LayoutParams outLp = matchWrapLp();
+        outLp.topMargin = dp(8);
+        inner.addView(hashOutputScroll, outLp);
+        hashOutputScroll.getLayoutParams().height = dp(250);
+
+        refreshHashTypes();
+        page.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return page;
+    }
+
+    private void selectHashType(int type) {
+        if (hashRunning) {
+            return;
+        }
+        hashType = type;
+        refreshHashTypes();
+    }
+
+    private void refreshHashTypes() {
+        applySqlOptionStyle(hashTypeAutoBtn, hashType == 0);
+        applySqlOptionStyle(hashTypeMd5Btn, hashType == 1);
+        applySqlOptionStyle(hashTypeNtlmBtn, hashType == 2);
+        applySqlOptionStyle(hashTypeSha1Btn, hashType == 3);
+        applySqlOptionStyle(hashTypeSha256Btn, hashType == 4);
+        applySqlOptionStyle(hashTypeSha512Btn, hashType == 5);
+        applySqlOptionStyle(hashTypeBcryptBtn, hashType == 6);
+        applySqlOptionStyle(hashTypePhpassBtn, hashType == 7);
+    }
+
+    private String hashTypeName(int type) {
+        switch (type) {
+            case 1: return "MD5";
+            case 2: return "NTLM";
+            case 3: return "SHA-1";
+            case 4: return "SHA-256";
+            case 5: return "SHA-512";
+            case 6: return "bcrypt";
+            case 7: return "phpass (WordPress)";
+            default: return "自动识别";
+        }
+    }
+
+    private String hashTypeJohnFormat(int type) {
+        switch (type) {
+            case 1: return "raw-md5";
+            case 2: return "nt";
+            case 3: return "raw-sha1";
+            case 4: return "raw-sha256";
+            case 5: return "raw-sha512";
+            case 6: return "bcrypt";
+            case 7: return "phpass";
+            default: return "";
+        }
+    }
+
+    /**
+     * 返回 {显示名称, John 格式（空串表示交由 John 自动识别）, 说明}
+     */
+    private String[] describeHash(String hash, int type) {
+        String h = hash == null ? "" : hash.trim();
+        if (type != 0) {
+            return new String[]{hashTypeName(type), hashTypeJohnFormat(type), "已手动指定哈希类型。"};
+        }
+        String lower = h.toLowerCase(Locale.US);
+        if (lower.matches("^\\$2[abxy]?\\$\\d{2}\\$[./a-z0-9]{53}$")) {
+            return new String[]{"bcrypt", "bcrypt", "bcrypt 哈希（$2a$/$2b$/$2y$），计算开销较大，字典爆破速度较慢。"};
+        }
+        if (lower.matches("^\\$1\\$[./a-z0-9]{1,8}\\$[./a-z0-9]{22}$")) {
+            return new String[]{"MD5-crypt（$1$）", "md5crypt", "类 Unix 系统的 MD5-crypt 密码哈希。"};
+        }
+        if (lower.matches("^\\$5\\$[^$]*\\$[./a-z0-9]+$")) {
+            return new String[]{"SHA-256 crypt（$5$）", "sha256crypt", "类 Unix 系统的 SHA-256 crypt 密码哈希。"};
+        }
+        if (lower.matches("^\\$6\\$[^$]*\\$[./a-z0-9]+$")) {
+            return new String[]{"SHA-512 crypt（$6$）", "sha512crypt", "类 Unix 系统的 SHA-512 crypt 密码哈希。"};
+        }
+        if (lower.matches("^\\$[ph]\\$[./a-z0-9]{31}$")) {
+            return new String[]{"phpass（WordPress / $P$ / $H$）", "phpass", "WordPress、phpBB 等常见的 phpass 哈希。"};
+        }
+        if (lower.startsWith("$apr1$")) {
+            return new String[]{"Apache MD5（apr1）", "", "Apache .htpasswd 常用的 apr1 哈希，将交由 John 自动识别格式。"};
+        }
+        if (lower.startsWith("{ssha}")) {
+            return new String[]{"SSHA（LDAP）", "", "LDAP 常见的加盐 SHA-1（{SSHA}），将交由 John 自动识别格式。"};
+        }
+        if (lower.startsWith("{sha}")) {
+            return new String[]{"SHA-1（LDAP {SHA}）", "", "LDAP 常见的 {SHA} Base64 哈希，将交由 John 自动识别格式。"};
+        }
+        if (lower.startsWith("$y$")) {
+            return new String[]{"yescrypt（$y$）", "", "yescrypt 格式，部分版本 John 可能不支持；若无法加载请查看日志提示。"};
+        }
+        if (lower.matches("^[a-f0-9]{32}$")) {
+            return new String[]{"MD5 或 NTLM（32 位十六进制）", "raw-md5", "32 位十六进制同时可能是 MD5 或 NTLM，默认按 MD5 爆破；如未命中请切换为 NTLM 重试。"};
+        }
+        if (lower.matches("^[a-f0-9]{40}$")) {
+            return new String[]{"SHA-1（40 位十六进制）", "raw-sha1", "未加盐的 SHA-1 哈希。"};
+        }
+        if (lower.matches("^[a-f0-9]{56}$")) {
+            return new String[]{"SHA-224（56 位十六进制）", "raw-sha224", "未加盐的 SHA-224 哈希。"};
+        }
+        if (lower.matches("^[a-f0-9]{64}$")) {
+            return new String[]{"SHA-256（64 位十六进制）", "raw-sha256", "未加盐的 SHA-256 哈希（也可能是 SHA3-256，若未命中可尝试其他工具）。"};
+        }
+        if (lower.matches("^[a-f0-9]{96}$")) {
+            return new String[]{"SHA-384（96 位十六进制）", "raw-sha384", "未加盐的 SHA-384 哈希。"};
+        }
+        if (lower.matches("^[a-f0-9]{128}$")) {
+            return new String[]{"SHA-512（128 位十六进制）", "raw-sha512", "未加盐的 SHA-512 哈希。"};
+        }
+        return new String[]{"未知类型", "", "无法根据格式判断哈希类型，将交由 John 自动识别；也可手动选择类型。"};
+    }
+
+    private String readHashInput() {
+        String h = hashInput.getText() == null ? "" : hashInput.getText().toString().trim();
+        return h;
+    }
+
+    private void identifyHash() {
+        String hash = readHashInput();
+        if (hash.isEmpty()) {
+            hashInputLayout.setError("请先粘贴哈希值");
+            return;
+        }
+        if (hash.matches(".*\\s.*")) {
+            hashInputLayout.setError("哈希值中不能包含空白字符（每次检测一个哈希）");
+            return;
+        }
+        hashInputLayout.setError(null);
+        hideKeyboard();
+        String[] info = describeHash(hash, 0);
+        StringBuilder sb = new StringBuilder();
+        sb.append("识别结果：").append(info[0]).append("\n");
+        sb.append("John 格式：").append(info[1].isEmpty() ? "自动识别" : info[1]).append("\n");
+        if (info[2] != null && !info[2].isEmpty()) {
+            sb.append(info[2]);
+        }
+        if (hashType != 0) {
+            sb.append("\n当前爆破类型已手动指定为：").append(hashTypeName(hashType));
+        }
+        boolean unknown = info[0].startsWith("未知");
+        hashIdentifyView.setTextColor(unknown ? C_WARN : C_PRIMARY_DARK);
+        hashIdentifyView.setBackground(roundedFill(unknown ? C_WARN_CONTAINER : C_PRIMARY_CONTAINER, 12));
+        hashIdentifyView.setText(sb.toString());
+    }
+
+    private void startHashCrack() {
+        if (hashRunning || importing) {
+            return;
+        }
+        String hash = readHashInput();
+        if (hash.isEmpty()) {
+            hashInputLayout.setError("请先粘贴哈希值");
+            return;
+        }
+        if (hash.matches(".*\\s.*")) {
+            hashInputLayout.setError("哈希值中不能包含空白字符（每次检测一个哈希）");
+            return;
+        }
+        if (hash.length() < 8 || hash.length() > 512) {
+            hashInputLayout.setError("哈希长度看起来不正确");
+            return;
+        }
+        hashInputLayout.setError(null);
+        if (!ensureRuntimeAndPermission()) {
+            return;
+        }
+        hideKeyboard();
+
+        String[] info = describeHash(hash, hashType);
+        hashActiveFormat = info[1] == null ? "" : info[1];
+        hashActiveTypeLabel = info[0];
+        String dict = TextUtils.isEmpty(hashDictPath)
+                ? ToolEngine.PREFIX + "/share/john/password.lst" : hashDictPath;
+        String dictLabel = TextUtils.isEmpty(hashDictPath)
+                ? "内置大字典（password.lst）" : String.valueOf(hashDictNameView.getText());
+
+        // 同步更新识别卡片
+        hashIdentifyView.setTextColor(C_PRIMARY_DARK);
+        hashIdentifyView.setBackground(roundedFill(C_PRIMARY_CONTAINER, 12));
+        hashIdentifyView.setText("本次使用类型：" + hashActiveTypeLabel
+                + "\nJohn 格式：" + (hashActiveFormat.isEmpty() ? "自动识别" : hashActiveFormat)
+                + (info[2] == null || info[2].isEmpty() ? "" : "\n" + info[2]));
+
+        hashCrackFound = false;
+        hashCrackPassword = "";
+        hashCrackDetails.setLength(0);
+        hashOutputBuffer.setLength(0);
+        hashOutputBuffer.append("$ 哈希：").append(hash.length() > 96 ? hash.substring(0, 96) + "…" : hash).append("\n");
+        hashOutputBuffer.append("$ 类型：").append(hashActiveTypeLabel)
+                .append("  ·  John 格式：").append(hashActiveFormat.isEmpty() ? "自动识别" : hashActiveFormat).append("\n");
+        hashOutputBuffer.append("$ 字典：").append(dictLabel).append("\n\n");
+        hashOutputView.setText(hashOutputBuffer);
+        hashSummaryView.setVisibility(View.GONE);
+        hashSummaryView.setText("");
+        hashStatusView.setTextColor(C_WARN);
+        hashStatusView.setText("正在启动 John…");
+        hashProgress.setVisibility(View.VISIBLE);
+        setHashRunningUi(true);
+        hashStartedAt = System.currentTimeMillis();
+        ui.removeCallbacks(elapsedTicker);
+        ui.postDelayed(elapsedTicker, 1000);
+
+        String script = ToolEngine.buildHashCrackScript(hash, dict, hashActiveFormat);
+        hashSession = ToolEngine.start(script, new ToolEngine.OutputCallback() {
+            @Override
+            public void onOutput(String chunk) {
+                ui.post(() -> {
+                    if (!hashRunning) {
+                        return;
+                    }
+                    appendToOutput(hashOutputBuffer, hashOutputView, hashOutputScroll, sanitize(chunk));
+                });
+            }
+
+            @Override
+            public void onFinished(int exitCode, boolean stopped) {
+                ui.post(() -> finishHashCrack(exitCode, stopped));
+            }
+        });
+        if (hashSession == null) {
+            finishHashCrack(-3, false);
+        }
+    }
+
+    private void stopHashCrack() {
+        if (hashSession != null) {
+            hashStopBtn.setEnabled(false);
+            hashStopBtn.setAlpha(0.5f);
+            hashStatusView.setText("正在停止…");
+            hashSession.stop();
+        }
+    }
+
+    private void stopHashByButtonOrLock(String message) {
+        if (hashSession != null) {
+            hashSession.stop();
+        }
+        hashRunning = false;
+        hashSession = null;
+        hashStartedAt = 0;
+        hashProgress.setVisibility(View.GONE);
+        setHashRunningUi(false);
+        ui.removeCallbacks(elapsedTicker);
+        hashStatusView.setTextColor(C_WARN);
+        hashStatusView.setText(message);
+    }
+
+    private void setHashRunningUi(boolean running) {
+        hashRunning = running;
+        hashInput.setEnabled(!running);
+        hashIdentifyBtn.setEnabled(!running);
+        hashIdentifyBtn.setAlpha(running ? 0.5f : 1f);
+        hashTypeAutoBtn.setEnabled(!running);
+        hashTypeMd5Btn.setEnabled(!running);
+        hashTypeNtlmBtn.setEnabled(!running);
+        hashTypeSha1Btn.setEnabled(!running);
+        hashTypeSha256Btn.setEnabled(!running);
+        hashTypeSha512Btn.setEnabled(!running);
+        hashTypeBcryptBtn.setEnabled(!running);
+        hashTypePhpassBtn.setEnabled(!running);
+        float optionAlpha = running ? 0.45f : 1f;
+        hashTypeAutoBtn.setAlpha(optionAlpha);
+        hashTypeMd5Btn.setAlpha(optionAlpha);
+        hashTypeNtlmBtn.setAlpha(optionAlpha);
+        hashTypeSha1Btn.setAlpha(optionAlpha);
+        hashTypeSha256Btn.setAlpha(optionAlpha);
+        hashTypeSha512Btn.setAlpha(optionAlpha);
+        hashTypeBcryptBtn.setAlpha(optionAlpha);
+        hashTypePhpassBtn.setAlpha(optionAlpha);
+        hashDictPickBtn.setEnabled(!running);
+        hashDictPickBtn.setAlpha(running ? 0.5f : 1f);
+        hashDictResetBtn.setEnabled(!running);
+        hashDictResetBtn.setAlpha(running ? 0.5f : 1f);
+        hashStartBtn.setEnabled(!running);
+        hashStartBtn.setAlpha(running ? 0.5f : 1f);
+        hashStopBtn.setEnabled(running);
+        hashStopBtn.setAlpha(running ? 1f : 0.5f);
+    }
+
+    private void finishHashCrack(int exitCode, boolean stopped) {
+        if (!hashRunning) {
+            return;
+        }
+        hashRunning = false;
+        hashSession = null;
+        long elapsedMs = hashStartedAt > 0 ? System.currentTimeMillis() - hashStartedAt : 0;
+        hashStartedAt = 0;
+        ui.removeCallbacks(elapsedTicker);
+        hashProgress.setVisibility(View.GONE);
+        setHashRunningUi(false);
+        hashSummaryView.setVisibility(View.VISIBLE);
+
+        if (exitCode == -2) {
+            hashStatusView.setTextColor(C_RED);
+            hashStatusView.setText("Shizuku 服务未连接");
+            hashSummaryView.setBackground(roundedFill(C_RED_CONTAINER, 14));
+            hashSummaryView.setTextColor(C_RED);
+            hashSummaryView.setText("Shizuku 服务未连接\n请返回功能中心重新连接 Shizuku 后再试。");
+            return;
+        }
+        if (stopped) {
+            hashStatusView.setTextColor(C_WARN);
+            hashStatusView.setText("已停止 · 用时 " + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
+            hashSummaryView.setBackground(roundedFill(C_WARN_CONTAINER, 14));
+            hashSummaryView.setTextColor(C_WARN);
+            hashSummaryView.setText("任务已停止。可能尚未遍历完整字典，结果可能不完整。");
+            appendToOutput(hashOutputBuffer, hashOutputView, hashOutputScroll, "\n[任务已停止]\n");
+            return;
+        }
+        String output = hashOutputBuffer.toString();
+        String result = extractCrackResult(output);
+        boolean loadError = output.contains("No password hashes loaded")
+                || output.contains("Unknown ciphertext format")
+                || output.contains("[ERROR]")
+                || output.contains("No password hash to crack");
+        if (!TextUtils.isEmpty(result)) {
+            hashCrackFound = true;
+            hashCrackPassword = result;
+            hashStatusView.setTextColor(C_PRIMARY_DARK);
+            hashStatusView.setText("爆破完成 · 已恢复明文 · 用时 "
+                    + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
+            hashSummaryView.setBackground(roundedFill(C_PRIMARY_CONTAINER, 14));
+            hashSummaryView.setTextColor(C_ON_PRIMARY_CONTAINER);
+            hashSummaryView.setText("已恢复明文密码\n哈希类型：" + hashActiveTypeLabel
+                    + "\n密码：" + result);
+            appendToOutput(hashOutputBuffer, hashOutputView, hashOutputScroll,
+                    "\n[哈希爆破完成，已找到明文，退出码 " + exitCode + "]\n");
+            return;
+        }
+        if (loadError || exitCode != 0) {
+            hashStatusView.setTextColor(C_RED);
+            hashStatusView.setText("爆破异常 · 用时 " + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
+            hashSummaryView.setBackground(roundedFill(C_RED_CONTAINER, 14));
+            hashSummaryView.setTextColor(C_RED);
+            hashSummaryView.setText("John 未能正常处理该哈希（退出码 " + exitCode + "）\n"
+                    + "可能原因：哈希格式与所选类型不匹配、格式暂不支持，或字典文件无法读取。\n"
+                    + "建议切换哈希类型（例如 MD5 / NTLM 互换）、使用「自动识别」或重新选择字典后重试，完整提示见下方执行日志。");
+            appendToOutput(hashOutputBuffer, hashOutputView, hashOutputScroll,
+                    "\n[John 执行异常，退出码 " + exitCode + "]\n");
+            return;
+        }
+        hashStatusView.setTextColor(C_MUTED);
+        hashStatusView.setText("字典已遍历完成 · 未找到明文 · 用时 "
+                + String.format(Locale.US, "%.1f", elapsedMs / 1000.0) + " 秒");
+        hashSummaryView.setBackground(roundedFill(C_BLUE_CONTAINER, 14));
+        hashSummaryView.setTextColor(C_BLUE);
+        hashSummaryView.setText("未在字典中找到明文密码\n当前字典未命中该哈希。\n"
+                + (hashType == 0 && hashActiveFormat.equals("raw-md5")
+                ? "32 位十六进制也可能是 NTLM，可切换哈希类型为 NTLM 后重试。\n" : "")
+                + "也可以更换更大的自定义字典或改用字典生成器生成针对性字典后重试。");
+        appendToOutput(hashOutputBuffer, hashOutputView, hashOutputScroll,
+                "\n[Hydra 执行结束，退出码 " + exitCode + "]\n".replace("Hydra", "John"));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // WiFi tools page
+    // ---------------------------------------------------------------------------------------------
+
+    private ScrollView buildWifiView() {
+        ScrollView page = new ScrollView(this);
+        page.setBackgroundColor(C_BG);
+        page.setVerticalScrollBarEnabled(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(14), dp(20), dp(32));
+
+        content.addView(makeFeatureHeader("WiFi 工具",
+                "进入本页会自动通过 Shizuku 扫描周边 WiFi。点击网络卡片可查看详细信息，并对当前网络进行压力测试。"));
+
+        MaterialCardView card = baseCard();
+        LinearLayout.LayoutParams cardLp = matchWrapLp();
+        cardLp.topMargin = dp(16);
+        content.addView(card, cardLp);
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(18), dp(18), dp(18), dp(18));
+        card.addView(inner, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        wifiSummaryView = makeText("尚未扫描", 12, C_PRIMARY_DARK, false, true);
+        wifiSummaryView.setLineSpacing(dp(4), 1.0f);
+        wifiSummaryView.setPadding(dp(12), dp(11), dp(12), dp(11));
+        wifiSummaryView.setBackground(roundedFill(C_SURFACE_ALT, 12));
+        inner.addView(wifiSummaryView, matchWrapLp());
+
+        wifiScanBtn = makeButton("重新扫描 WiFi", 0);
+        wifiScanBtn.setOnClickListener(v -> startWifiScan());
+        LinearLayout.LayoutParams scanLp = matchWrapLp();
+        scanLp.topMargin = dp(12);
+        inner.addView(wifiScanBtn, scanLp);
+
+        MaterialButton diagBtn = makeButton("查看扫描诊断", 2);
+        diagBtn.setPadding(dp(4), dp(6), dp(4), dp(6));
+        diagBtn.setOnClickListener(v -> showWifiDiag());
+        LinearLayout.LayoutParams diagLp = wrapLp();
+        diagLp.topMargin = dp(4);
+        diagLp.gravity = Gravity.CENTER_HORIZONTAL;
+        inner.addView(diagBtn, diagLp);
+
+        wifiProgress = new LinearProgressIndicator(this);
+        wifiProgress.setIndeterminate(true);
+        wifiProgress.setIndicatorColor(C_PRIMARY);
+        wifiProgress.setTrackColor(C_PRIMARY_CONTAINER);
+        wifiProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progLp = matchWrapLp();
+        progLp.topMargin = dp(12);
+        inner.addView(wifiProgress, progLp);
+
+        wifiStatusView = makeText("等待扫描…", 12, C_MUTED, true, false);
+        wifiStatusView.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams statusLp = matchWrapLp();
+        statusLp.topMargin = dp(10);
+        inner.addView(wifiStatusView, statusLp);
+
+        wifiListContainer = new LinearLayout(this);
+        wifiListContainer.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams listLp = matchWrapLp();
+        listLp.topMargin = dp(4);
+        inner.addView(wifiListContainer, listLp);
+
+        page.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return page;
+    }
+
+    private void startWifiScan() {
+        if (wifiScanning) {
+            return;
+        }
+        if (!ensureRuntimeAndPermission()) {
+            wifiStatusView.setTextColor(C_RED);
+            wifiStatusView.setText("Shizuku 未就绪，无法扫描 WiFi");
+            return;
+        }
+        wifiScanning = true;
+        wifiScanBtn.setEnabled(false);
+        wifiScanBtn.setAlpha(0.5f);
+        wifiProgress.setVisibility(View.VISIBLE);
+        wifiStatusView.setTextColor(C_MUTED);
+        wifiStatusView.setText("正在通过 Shizuku 扫描 WiFi…");
+        wifiListContainer.removeAllViews();
+        new Thread(() -> {
+            final WifiScanner.WifiStatus[] statusRef = new WifiScanner.WifiStatus[1];
+            final List<WifiScanner.AccessPoint>[] apsRef = new List[1];
+            final String[] errRef = new String[1];
+            final String[] diagRef = new String[1];
+            WifiScanner.scan(MainActivity.this, (status, accessPoints, error, diagnostics) -> {
+                statusRef[0] = status;
+                apsRef[0] = accessPoints;
+                errRef[0] = error;
+                diagRef[0] = diagnostics;
+            });
+            ui.post(() -> {
+                wifiScanning = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                wifiScanBtn.setEnabled(true);
+                wifiScanBtn.setAlpha(1f);
+                wifiProgress.setVisibility(View.GONE);
+                if (errRef[0] != null) {
+                    wifiStatusView.setTextColor(C_RED);
+                    wifiStatusView.setText(errRef[0]);
+                    renderWifiEmpty("扫描失败，请确认已开启 WiFi 与 Shizuku 服务后重试。");
+                    return;
+                }
+                wifiScanned = true;
+                wifiDiag = diagRef[0] == null ? "" : diagRef[0];
+                wifiStatus = statusRef[0];
+                wifiAps.clear();
+                if (apsRef[0] != null) {
+                    wifiAps.addAll(apsRef[0]);
+                }
+                renderWifi();
+            });
+        }, "dcl-wifi-scan").start();
+    }
+
+    private void renderWifiEmpty(String message) {
+        wifiListContainer.removeAllViews();
+        TextView hint = makeText(message, 12, C_MUTED, false, false);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(dp(8), dp(18), dp(8), dp(10));
+        wifiListContainer.addView(hint, matchWrapLp());
+    }
+
+    private void renderWifi() {
+        wifiListContainer.removeAllViews();
+        if (wifiStatus != null) {
+            if (wifiStatus.connected) {
+                wifiSummaryView.setTextColor(C_PRIMARY_DARK);
+                wifiSummaryView.setText("已连接：" + wifiStatus.ssid
+                        + "\n" + wifiStatus.band() + "  ·  信道 " + wifiStatus.channel()
+                        + "  ·  信号 " + wifiStatus.rssi + " dBm（" + wifiStatus.quality() + "）"
+                        + "\n本机 IP " + (wifiStatus.ip.isEmpty() ? "未知" : wifiStatus.ip)
+                        + "  ·  网关 " + (wifiStatus.gateway.isEmpty() ? "未知" : wifiStatus.gateway));
+                wifiStatusView.setTextColor(C_PRIMARY_DARK);
+                wifiStatusView.setText("扫描完成 · 已连接 1 个网络 · 周边发现 "
+                        + Math.max(0, wifiAps.size() - 1) + " 个 WiFi");
+            } else {
+                wifiSummaryView.setTextColor(C_MUTED);
+                wifiSummaryView.setText(wifiStatus.enabled
+                        ? "WiFi 已开启，但当前未连接任何网络（可能正在使用移动数据）"
+                        : "WiFi 未开启，请先在系统设置中打开 WiFi");
+                wifiStatusView.setTextColor(C_MUTED);
+                wifiStatusView.setText("扫描完成 · 周边发现 " + wifiAps.size() + " 个 WiFi");
+            }
+        }
+
+        if (wifiStatus != null && wifiStatus.connected) {
+            TextView currentLabel = makeText("当前连接", 13, C_TEXT, true, false);
+            currentLabel.setPadding(0, dp(14), 0, dp(8));
+            wifiListContainer.addView(currentLabel, matchWrapLp());
+            WifiScanner.AccessPoint current = new WifiScanner.AccessPoint();
+            current.ssid = wifiStatus.ssid;
+            current.bssid = wifiStatus.bssid;
+            current.frequency = wifiStatus.frequency;
+            current.level = wifiStatus.rssi;
+            current.security = wifiStatus.security;
+            wifiListContainer.addView(makeWifiCard(current, true), wifiCardParams());
+        }
+
+        if (wifiAps.isEmpty()) {
+            renderWifiEmpty(wifiStatus != null && wifiStatus.connected
+                    ? "未扫描到其他周边 WiFi，可点击「重新扫描 WiFi」重试。"
+                    : "未扫描到周边 WiFi，请确认 WiFi 已开启后重试。");
+            return;
+        }
+
+        TextView nearbyLabel = makeText("周边 WiFi（" + wifiAps.size() + "）", 13, C_TEXT, true, false);
+        nearbyLabel.setPadding(0, dp(14), 0, dp(8));
+        wifiListContainer.addView(nearbyLabel, matchWrapLp());
+        int shown = 0;
+        boolean skippedCurrent = false;
+        for (WifiScanner.AccessPoint ap : wifiAps) {
+            boolean connected = isCurrentWifi(ap);
+            boolean exactCurrent = connected && wifiStatus != null && !wifiStatus.bssid.isEmpty()
+                    && !ap.bssid.isEmpty() && wifiStatus.bssid.equalsIgnoreCase(ap.bssid);
+            boolean assumedCurrent = connected && !exactCurrent && wifiStatus != null
+                    && wifiStatus.bssid.isEmpty() && !skippedCurrent;
+            if (exactCurrent || assumedCurrent) {
+                // Already shown as the "current connection" card above.
+                skippedCurrent = true;
+                continue;
+            }
+            wifiListContainer.addView(makeWifiCard(ap, connected), wifiCardParams());
+            shown++;
+        }
+        if (shown == 0) {
+            TextView hint = makeText(wifiStatus != null && wifiStatus.connected
+                    ? "未发现其他周边 WiFi，可点击「重新扫描 WiFi」重试。"
+                    : "未扫描到周边 WiFi，请确认 WiFi 已开启后重试。", 12, C_MUTED, false, false);
+            hint.setGravity(Gravity.CENTER);
+            hint.setPadding(dp(8), dp(16), dp(8), dp(10));
+            wifiListContainer.addView(hint, matchWrapLp());
+        }
+    }
+
+    private boolean isCurrentWifi(WifiScanner.AccessPoint ap) {
+        if (wifiStatus == null || !wifiStatus.connected || ap == null) {
+            return false;
+        }
+        if (!wifiStatus.bssid.isEmpty() && !ap.bssid.isEmpty()
+                && wifiStatus.bssid.equalsIgnoreCase(ap.bssid)) {
+            return true;
+        }
+        return !wifiStatus.ssid.isEmpty() && wifiStatus.ssid.equals(ap.ssid);
+    }
+
+    private LinearLayout.LayoutParams wifiCardParams() {
+        LinearLayout.LayoutParams lp = matchWrapLp();
+        lp.topMargin = dp(8);
+        return lp;
+    }
+
+    private View makeWifiCard(final WifiScanner.AccessPoint ap, boolean connected) {
+        MaterialCardView card = baseCard();
+        if (connected) {
+            card.setStrokeColor(C_PRIMARY);
+            card.setStrokeWidth(dp(2));
+        }
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setRippleColor(ColorStateList.valueOf(Color.argb(24, 15, 157, 110)));
+        card.setOnClickListener(v -> showWifiDetail(ap, connected));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(15), dp(14), dp(13), dp(14));
+        card.addView(row, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView badge = makeText(connected ? "已连" : "WiFi", 11,
+                connected ? C_WHITE : C_INDIGO, true, false);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(roundedFill(connected ? C_PRIMARY : C_INDIGO_CONTAINER, 12));
+        row.addView(badge, new LinearLayout.LayoutParams(dp(46), dp(36)));
+
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        infoLp.leftMargin = dp(12);
+        row.addView(info, infoLp);
+        info.addView(makeText(ap.displaySsid(), 16, C_TEXT, true, false));
+
+        String meta = ap.band() + "  ·  信道 " + ap.channel()
+                + "  ·  " + ap.level + " dBm（" + ap.quality() + "）";
+        TextView metaView = makeText(meta, 11, C_MUTED, false, false);
+        LinearLayout.LayoutParams metaLp = matchWrapLp();
+        metaLp.topMargin = dp(5);
+        info.addView(metaView, metaLp);
+
+        String sub = (ap.security.isEmpty() ? "加密状态未知" : ap.security)
+                + (ap.bssid.isEmpty() ? "" : "  ·  " + ap.bssid);
+        TextView subView = makeText(sub, 11, C_MUTED, false, true);
+        LinearLayout.LayoutParams subLp = matchWrapLp();
+        subLp.topMargin = dp(4);
+        info.addView(subView, subLp);
+
+        TextView arrow = makeText("详情 ›", 13, C_PRIMARY_DARK, true, false);
+        LinearLayout.LayoutParams arrowLp = wrapLp();
+        arrowLp.leftMargin = dp(8);
+        row.addView(arrow, arrowLp);
+        return card;
+    }
+
+    private void showWifiDetail(final WifiScanner.AccessPoint ap, final boolean connected) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(20), dp(22), dp(8));
+
+        TextView label = makeText(connected ? "当前连接网络" : "WiFi 信息", 12, C_PRIMARY_DARK, true, false);
+        box.addView(label);
+        TextView title = makeText(ap.displaySsid(), 22, C_TEXT, true, false);
+        LinearLayout.LayoutParams titleLp = matchWrapLp();
+        titleLp.topMargin = dp(6);
+        box.addView(title, titleLp);
+
+        ScrollView infoScroll = new ScrollView(this);
+        infoScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout infoBox = new LinearLayout(this);
+        infoBox.setOrientation(LinearLayout.VERTICAL);
+        infoScroll.addView(infoBox);
+        LinearLayout.LayoutParams infoScrollLp = matchWrapLp();
+        infoScrollLp.topMargin = dp(10);
+        box.addView(infoScroll, infoScrollLp);
+        infoScroll.getLayoutParams().height = dp(300);
+
+        infoBox.addView(infoLine("SSID", ap.displaySsid()));
+        infoBox.addView(infoLine("BSSID", ap.bssid.isEmpty() ? "未知" : ap.bssid));
+        infoBox.addView(infoLine("信号强度", ap.level + " dBm（" + ap.quality() + "）"));
+        infoBox.addView(infoLine("频段 / 频率", ap.band() + (ap.frequency > 0 ? "  ·  " + ap.frequency + " MHz" : "")));
+        infoBox.addView(infoLine("信道", ap.channel() > 0 ? String.valueOf(ap.channel()) : "未知"));
+        infoBox.addView(infoLine("安全类型", ap.security.isEmpty() ? "未知" : ap.security));
+        if (connected && wifiStatus != null) {
+            infoBox.addView(infoLine("本机 IP", wifiStatus.ip.isEmpty() ? "未知" : wifiStatus.ip));
+            infoBox.addView(infoLine("网关", wifiStatus.gateway.isEmpty() ? "未知" : wifiStatus.gateway));
+            infoBox.addView(infoLine("DNS", wifiStatus.dns.isEmpty() ? "未知" : wifiStatus.dns));
+            infoBox.addView(infoLine("连接速率", wifiStatus.linkSpeed > 0
+                    ? wifiStatus.linkSpeed + " Mbps（Tx " + wifiStatus.txSpeed + " / Rx " + wifiStatus.rxSpeed + "）"
+                    : "未知"));
+            infoBox.addView(infoLine("Wi-Fi 标准", wifiStatus.standard.isEmpty() ? "未知" : wifiStatus.standard));
+            infoBox.addView(infoLine("连接状态", wifiStatus.state.isEmpty() ? "已连接" : wifiStatus.state));
+        }
+
+        MaterialButton stressBtn = makeButton("压力测试", 0);
+        stressBtn.setEnabled(connected);
+        stressBtn.setAlpha(connected ? 1f : 0.5f);
+        LinearLayout.LayoutParams stressLp = matchWrapLp();
+        stressLp.topMargin = dp(12);
+        box.addView(stressBtn, stressLp);
+        if (!connected) {
+            TextView hint = makeText("压力测试需先连接该网络"
+                    + (wifiStatus != null && wifiStatus.connected && !wifiStatus.ssid.isEmpty()
+                    ? "（当前连接：" + wifiStatus.ssid + "）" : ""), 11, C_WARN, false, false);
+            hint.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams hintLp = matchWrapLp();
+            hintLp.topMargin = dp(6);
+            box.addView(hint, hintLp);
+        }
+
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setView(box)
+                .setNegativeButton("关闭", null)
+                .create();
+        stressBtn.setOnClickListener(v -> {
+            dialog.dismiss();
+            showWifiStressDialog(ap);
+        });
+        dialog.show();
+    }
+
+    private void showWifiDiag() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(20), dp(22), dp(8));
+
+        TextView title = makeText("扫描诊断", 20, C_TEXT, true, false);
+        box.addView(title);
+        TextView desc = makeText("用于排查「扫描到 0 个 WiFi」：包含权限状态、系统定位开关、框架扫描结果与 "
+                + "Shizuku 命令输出统计。", 12, C_MUTED, false, false);
+        desc.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams descLp = matchWrapLp();
+        descLp.topMargin = dp(6);
+        box.addView(desc, descLp);
+
+        TextView body = makeText(wifiDiag.isEmpty() ? "尚无诊断信息，请先扫描一次。" : wifiDiag,
+                11, C_OUTPUT_TEXT, true, true);
+        body.setLineSpacing(dp(4), 1.0f);
+        body.setPadding(dp(12), dp(12), dp(12), dp(12));
+        body.setBackground(roundedFill(C_OUTPUT_BG, 12));
+        body.setTextIsSelectable(true);
+        scroll.addView(body);
+        LinearLayout.LayoutParams scrollLp = matchWrapLp();
+        scrollLp.topMargin = dp(12);
+        box.addView(scroll, scrollLp);
+        scroll.getLayoutParams().height = dp(340);
+
+        MaterialButton copyBtn = makeButton("复制诊断信息", 1);
+        copyBtn.setOnClickListener(v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                    getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("wifi-diag", wifiDiag));
+                toast("诊断信息已复制");
+            }
+        });
+        LinearLayout.LayoutParams copyLp = matchWrapLp();
+        copyLp.topMargin = dp(12);
+        box.addView(copyBtn, copyLp);
+
+        new MaterialAlertDialogBuilder(this)
+                .setView(box)
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    private void showWifiStressDialog(final WifiScanner.AccessPoint ap) {
+        String target = wifiStatus == null || wifiStatus.gateway.isEmpty() ? "" : wifiStatus.gateway;
+        if (target.isEmpty()) {
+            toast("未能获取网关地址，无法进行压力测试");
+            return;
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(20), dp(22), dp(8));
+
+        TextView label = makeText("WiFi 压力测试", 12, C_WARN, true, false);
+        box.addView(label);
+        TextView title = makeText(ap.displaySsid(), 21, C_TEXT, true, false);
+        LinearLayout.LayoutParams titleLp = matchWrapLp();
+        titleLp.topMargin = dp(6);
+        box.addView(title, titleLp);
+
+        TextView desc = makeText("通过当前 WiFi 向网关（" + target + "）发起 16 并发持续 8 秒的 HTTP/TCP 请求，"
+                + "统计请求数、成功率、平均延迟与速率，用于评估无线链路在高负载下的稳定性。"
+                + "请确保目标网络已获授权测试。", 12, C_MUTED, false, false);
+        desc.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams descLp = matchWrapLp();
+        descLp.topMargin = dp(8);
+        box.addView(desc, descLp);
+
+        TextInputLayout portLayout = new TextInputLayout(this);
+        portLayout.setHint("网关端口");
+        portLayout.setBoxCornerRadii(dp(12), dp(12), dp(12), dp(12));
+        portLayout.setBoxBackgroundColor(C_SURFACE_ALT);
+        portLayout.setBoxStrokeColor(C_PRIMARY);
+        final TextInputEditText portInput = new TextInputEditText(this);
+        portInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        portInput.setSingleLine(true);
+        portInput.setText("80");
+        portLayout.addView(portInput);
+        LinearLayout.LayoutParams portLp = matchWrapLp();
+        portLp.topMargin = dp(14);
+        box.addView(portLayout, portLp);
+
+        final TextView resultView = makeText("等待开始…", 12, C_OUTPUT_TEXT, false, true);
+        resultView.setLineSpacing(dp(4), 1.0f);
+        resultView.setPadding(dp(12), dp(11), dp(12), dp(11));
+        resultView.setBackground(roundedFill(C_OUTPUT_BG, 12));
+        LinearLayout.LayoutParams resultLp = matchWrapLp();
+        resultLp.topMargin = dp(12);
+        box.addView(resultView, resultLp);
+
+        MaterialButton startBtn = makeButton("开始压力测试", 0);
+        LinearLayout.LayoutParams startLp = matchWrapLp();
+        startLp.topMargin = dp(14);
+        box.addView(startBtn, startLp);
+        MaterialButton stopBtn = makeButton("停止", 1);
+        stopBtn.setEnabled(false);
+        stopBtn.setAlpha(0.5f);
+        LinearLayout.LayoutParams stopLp = matchWrapLp();
+        stopLp.topMargin = dp(9);
+        box.addView(stopBtn, stopLp);
+
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setView(box)
+                .setNegativeButton("关闭", null)
+                .create();
+        final StressTester.Handle[] handleRef = new StressTester.Handle[1];
+        final AtomicBoolean dialogOpen = new AtomicBoolean(true);
+
+        startBtn.setOnClickListener(v -> {
+            if (handleRef[0] != null) {
+                return;
+            }
+            final int port;
+            try {
+                port = Integer.parseInt(portInput.getText().toString().trim());
+            } catch (Throwable t) {
+                toast("请输入有效的端口号（1–65535）");
+                return;
+            }
+            if (port < 1 || port > 65535) {
+                toast("请输入有效的端口号（1–65535）");
+                return;
+            }
+            hideKeyboard();
+            startBtn.setEnabled(false);
+            startBtn.setAlpha(0.5f);
+            stopBtn.setEnabled(true);
+            stopBtn.setAlpha(1f);
+            portInput.setEnabled(false);
+            resultView.setText("测试进行中…");
+            handleRef[0] = StressTester.start(target, port, 16, 8000, new StressTester.Callback() {
+                @Override
+                public void onProgress(int elapsedMs, long sent, long ok, long errors) {
+                    ui.post(() -> {
+                        if (dialogOpen.get() && handleRef[0] != null) {
+                            resultView.setText(String.format(Locale.US,
+                                    "运行中 %.1f 秒\n请求 %d  ·  成功 %d  ·  失败 %d",
+                                    elapsedMs / 1000.0, sent, ok, errors));
+                        }
+                    });
+                }
+
+                @Override
+                public void onFinished(long sent, long ok, long errors, long elapsedMs,
+                                       double avgLatencyMs, boolean stopped) {
+                    ui.post(() -> {
+                        handleRef[0] = null;
+                        if (!dialogOpen.get()) {
+                            return;
+                        }
+                        startBtn.setEnabled(true);
+                        startBtn.setAlpha(1f);
+                        stopBtn.setEnabled(false);
+                        stopBtn.setAlpha(0.5f);
+                        portInput.setEnabled(true);
+                        double rate = elapsedMs > 0 ? sent * 1000.0 / elapsedMs : 0;
+                        long lossRate = sent > 0 ? Math.round(errors * 100.0 / sent) : 0;
+                        resultView.setText(String.format(Locale.US,
+                                "%s · 用时 %.1f 秒\n请求总数 %d\n成功 %d  ·  失败 %d（%d%%）\n平均延迟 %.1f ms  ·  速率 %.0f req/s",
+                                stopped ? "已停止" : "测试完成", elapsedMs / 1000.0, sent, ok, errors,
+                                lossRate, avgLatencyMs, rate));
+                    });
+                }
+            });
+        });
+        stopBtn.setOnClickListener(v -> {
+            if (handleRef[0] != null) {
+                resultView.setText("正在停止…");
+                handleRef[0].stop();
+            }
+        });
+        dialog.setOnDismissListener(d -> {
+            dialogOpen.set(false);
+            if (handleRef[0] != null) {
+                handleRef[0].stop();
+            }
+        });
+        dialog.show();
     }
 
     // ---------------------------------------------------------------------------------------------

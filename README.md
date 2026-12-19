@@ -5,7 +5,7 @@
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B-brightgreen)
 ![minSdk](https://img.shields.io/badge/minSdk-26-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
-![version](https://img.shields.io/badge/version-1.0.0-informational)
+![version](https://img.shields.io/badge/version-1.1.0-informational)
 
 界面采用 Material 3 明亮风格，以**功能选择**为主，不需要记命令行参数，点几下就能跑完一次常规安全测试。
 所有能力通过 Shizuku 以 shell 身份执行，**无需 Root，也无需解锁 Bootloader**。
@@ -21,11 +21,14 @@
 | **压力测试** | 16 并发、可指定端口的有界压测，输出请求数、成功率、平均延迟与速率 |
 | **网站目录爆破** | DIRB 图形化封装，自动补全协议，实时统计命中路径，可切换自定义字典 |
 | **SQLMap 注入检测** | 图形化 SQLMap：注入检测 / 枚举数据库 / 枚举数据表 / 导出数据，可设参数、检测深度 |
-| **九头蛇登录审计** | 图形化 Hydra：SSH / MySQL / FTP / Telnet / HTTP 基本认证 弱口令检测，命中后直接展示凭据 |
+| **九头蛇登录审计** | 图形化 Hydra：SSH / MySQL / FTP / Telnet / HTTP 基本认证 弱口令检测；HTTP 模式先预检 401 + Basic 质询并支持自定义认证路径，命中后直接展示凭据 |
 | **压缩包暴力破解** | John the Ripper：选择 ZIP / RAR，用内置或自定义字典恢复密码 |
+| **WiFi 工具** | 进入即通过 Shizuku 扫描周边 WiFi 并显示当前连接信息，支持信息查看与当前网络压力测试 |
+| **字典生成器** | 按字符集预设/自定义字符集与长度范围穷举生成密码字典，支持固定前后缀、条数上限、自定义输出目录（工作目录 / 下载目录 / 任意绝对路径），可直接用作九头蛇或哈希爆破字典 |
+| **哈希识别与爆破** | 自动识别 MD5/NTLM、SHA 系列、bcrypt、phpass、$1$/$5$/$6$ 等常见哈希类型，也可手动指定类型，调用 John the Ripper 用内置或自定义字典恢复明文 |
 
 内置工具链（随 APK 一起打包，首次启动自动释放到 `/data/local/tmp/dcl_hacker_tools`）：
-`nmap`、`hydra`、`dirb`、`sqlmap`（含 Python 运行时）、`curl`、`john`（含 `zip2john` / `rar2john`）。
+`nmap`、`hydra`、`dirb`、`sqlmap`（含 Python 运行时）、`curl`、`john`（含 `zip2john` / `rar2john`），以及 Python 3.14 运行时（用于字典生成与 SQLMap）。
 
 内置字典：
 
@@ -93,9 +96,10 @@ tar -C /tmp/dclrt -czf app/src/main/assets/tools-aarch64.bin usr
 
 ```
 app/src/main/java/dclnb/hacker/tools/
-├── MainActivity.java      # 全部界面：Shizuku 授权门禁 + 功能中心 + 6 个功能页
+├── MainActivity.java      # 全部界面：Shizuku 授权门禁 + 功能中心 + 8 个功能页
 ├── ToolEngine.java        # Shizuku 进程启动、运行时释放、脚本构造、文件推送
-├── LanScanner.java        # 局域网设备发现（TCP 探测 + ARP 表）
+├── LanScanner.java        # 局域网设备发现（ARP 扫描 + 本机识别 + 端口探测）
+├── WifiScanner.java       # WiFi 扫描（Shizuku IWifiManager + WifiManager + shell 兜底）
 └── StressTester.java      # 有界并发压力测试
 ```
 

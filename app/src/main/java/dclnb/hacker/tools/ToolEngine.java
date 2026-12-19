@@ -123,6 +123,9 @@ public final class ToolEngine {
             case "john":
                 binary = "dcl-john";
                 break;
+            case "python":
+                binary = "python3.14";
+                break;
             default:
                 throw new IllegalArgumentException("Unknown tool: " + toolId);
         }
@@ -225,6 +228,25 @@ public final class ToolEngine {
                 + "\"$PREFIX/bin/john\" --wordlist=" + sq(dictPath) + " --pot=\"$POT\" \"$HASH\"; "
                 + "echo ''; echo '---------- 破解结果 ----------'; "
                 + "\"$PREFIX/bin/john\" --show --pot=\"$POT\" \"$HASH\"; "
+                + "echo '------------------------------'";
+    }
+
+    public static String buildHashCrackScript(String hash, String dictPath, String format) {
+        String hashFile = ROOT + "/work/hash_target.txt";
+        String pot = ROOT + "/work/hash_target.pot";
+        String fmtArg = (format == null || format.isEmpty()) ? "" : " " + sq("--format=" + format);
+        return envPrefix()
+                + "export JOHN=\"$PREFIX/share/john\"; "
+                + "export HOME=\"$ROOT/home\"; "
+                + "mkdir -p \"$HOME/.john\" \"$ROOT/work\" 2>/dev/null; "
+                + "printf '%s\\n' " + sq(hash) + " > " + sq(hashFile) + " || exit 40; "
+                + "rm -f " + sq(pot) + " \"$ROOT/work/hash_john.log\"; "
+                + "echo '[*] 哈希已写入，开始字典爆破…'; "
+                + "\"$PREFIX/bin/john\"" + fmtArg + " " + sq("--wordlist=" + dictPath)
+                + " " + sq("--pot=" + pot) + " > \"$ROOT/work/hash_john.log\" 2>&1; "
+                + "tail -n 20 \"$ROOT/work/hash_john.log\"; "
+                + "echo ''; echo '---------- 破解结果 ----------'; "
+                + "\"$PREFIX/bin/john\" --show" + fmtArg + " " + sq("--pot=" + pot) + " " + sq(hashFile) + "; "
                 + "echo '------------------------------'";
     }
 
